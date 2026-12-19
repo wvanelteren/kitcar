@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use ignition_client_sensor::pow;
+use fauxnition_client_sensor::pow;
 
 #[test]
 fn the_search_answers_the_same_nonces_every_time() {

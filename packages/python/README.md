@@ -1,21 +1,21 @@
-# ignition-runtime
+# fauxnition-runtime
 
-Python client for the [ignition sidecar protocol](https://wvanelteren.github.io/ignition/reference/protocol/). It spawns the `ignition` binary, speaks the length-prefixed frame protocol over its stdio pipes, and exposes sessions and calls as plain Python objects. Pure standard library, no dependencies.
+Python client for the [fauxnition sidecar protocol](https://wvanelteren.github.io/fauxnition/reference/protocol/). It spawns the `fauxnition` binary, speaks the length-prefixed frame protocol over its stdio pipes, and exposes sessions and calls as plain Python objects. Pure standard library, no dependencies.
 
 Generated client packages depend on this one. Use it directly to drive a binary that has no generated package, or several targets from one process.
 
 ## Install
 
 ```
-pip install ignition-runtime
+pip install fauxnition-runtime
 ```
 
 ## Usage
 
 ```python
-from ignition_runtime import connect
+from fauxnition_runtime import connect
 
-with connect(binary="/path/to/ignition") as sidecar:
+with connect(binary="/path/to/fauxnition") as sidecar:
     print(sidecar.hello)
 
     with sidecar.open("example", {"headless": True}) as session:
@@ -29,13 +29,13 @@ with connect(binary="/path/to/ignition") as sidecar:
     print(sidecar.metrics())
 ```
 
-`connect()` resolves the binary automatically when `binary` is omitted, checking `IGNITION_BINARY` first. Set `IGNITION_BINARY` to an absolute path to use a local build; that path skips the sha256 check.
+`connect()` resolves the binary automatically when `binary` is omitted, checking `FAUXNITION_BINARY` first. Set `FAUXNITION_BINARY` to an absolute path to use a local build; that path skips the sha256 check.
 
 Async code uses the same API through `connect_async`:
 
 ```python
 async def main() -> None:
-    async with connect_async(binary="/path/to/ignition") as sidecar:
+    async with connect_async(binary="/path/to/fauxnition") as sidecar:
         async with await sidecar.open("example", {}) as session:
             print(await session.call("solve", {"url": "https://acme.example/"}))
 ```
@@ -62,11 +62,11 @@ Both fire when both are set. The callback runs on the reader thread, so keep it 
 
 ## Sidecar output
 
-The sidecar writes its log to its own stderr, which is discarded by default so a library does not print into a host process. Pass `stderr="inherit"` to see it. `IGNITION_STDERR=inherit` or `IGNITION_STDERR=ignore` overrides the argument, which is the way to turn the log on in a deployed app without touching code.
+The sidecar writes its log to its own stderr, which is discarded by default so a library does not print into a host process. Pass `stderr="inherit"` to see it. `FAUXNITION_STDERR=inherit` or `FAUXNITION_STDERR=ignore` overrides the argument, which is the way to turn the log on in a deployed app without touching code.
 
 ## Errors
 
-Every failure raises a `IgnitionError` subclass. Branch on `kind`; `message` is for humans.
+Every failure raises a `FauxnitionError` subclass. Branch on `kind`; `message` is for humans.
 
 | kind | class | retryable |
 | --- | --- | --- |
@@ -84,4 +84,4 @@ Every failure raises a `IgnitionError` subclass. Branch on `kind`; `message` is 
 
 ## Diagnostics
 
-A failed call writes a report and puts its path in `error.detail["diagnostics"]`. `IGNITION_DIAG=always` records every call, `IGNITION_DIAG=off` records none, and `session.call("diag", {"write": True, "events": True})` writes one on demand.
+A failed call writes a report and puts its path in `error.detail["diagnostics"]`. `FAUXNITION_DIAG=always` records every call, `FAUXNITION_DIAG=off` records none, and `session.call("diag", {"write": True, "events": True})` writes one on demand.

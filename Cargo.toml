@@ -7,36 +7,36 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
-repository = "https://github.com/wvanelteren/ignition"
+repository = "https://github.com/wvanelteren/fauxnition"
 
 [workspace.dependencies]
-ignition-core = { path = "crates/ignition-core", version = "0.1.0" }
-ignition-crypto = { path = "crates/ignition-crypto", version = "0.1.0" }
-ignition-net = { path = "crates/ignition-net", version = "0.1.0" }
-ignition-cdp = { path = "crates/ignition-cdp", version = "0.1.0" }
-ignition-probe = { path = "crates/ignition-probe", version = "0.1.0" }
-ignition-pow = { path = "crates/ignition-pow", version = "0.1.0" }
-ignition-pack = { path = "crates/ignition-pack", version = "0.1.0" }
-ignition-ident = { path = "crates/ignition-ident", version = "0.1.0" }
-ignition-signals = { path = "crates/ignition-signals", version = "0.1.0" }
-ignition-sandbox = { path = "crates/ignition-sandbox", version = "0.1.0" }
-ignition-behavior = { path = "crates/ignition-behavior", version = "0.1.0" }
-ignition-oracle = { path = "crates/ignition-oracle", version = "0.1.0" }
-ignition-capture = { path = "crates/ignition-capture", version = "0.1.0" }
-ignition-js = { path = "crates/ignition-js", version = "0.1.0" }
-ignition-live = { path = "crates/ignition-live", version = "0.1.0" }
-ignition-env = { path = "crates/ignition-env", version = "0.1.0" }
-ignition-vm = { path = "crates/ignition-vm", version = "0.1.0" }
-ignition-wire = { path = "crates/ignition-wire", version = "0.1.0" }
-ignition-variants = { path = "crates/ignition-variants", version = "0.1.0" }
-ignition-report = { path = "crates/ignition-report", version = "0.1.0" }
-ignition-target = { path = "crates/ignition-target", version = "0.1.0" }
-ignition-client = { path = "crates/ignition-client", version = "0.1.0" }
-ignition-client-kasada = { path = "clients/kasada", version = "0.1.0" }
-ignition-client-altcha = { path = "clients/altcha", version = "0.1.0" }
-ignition-client-sensor = { path = "clients/sensor", version = "0.1.0" }
-ignition-codegen = { path = "crates/ignition-codegen", version = "0.1.0" }
-ignition-client-example = { path = "clients/example", version = "0.1.0" }
+fauxnition-core = { path = "crates/fauxnition-core", version = "0.1.0" }
+fauxnition-crypto = { path = "crates/fauxnition-crypto", version = "0.1.0" }
+fauxnition-net = { path = "crates/fauxnition-net", version = "0.1.0" }
+fauxnition-cdp = { path = "crates/fauxnition-cdp", version = "0.1.0" }
+fauxnition-probe = { path = "crates/fauxnition-probe", version = "0.1.0" }
+fauxnition-pow = { path = "crates/fauxnition-pow", version = "0.1.0" }
+fauxnition-pack = { path = "crates/fauxnition-pack", version = "0.1.0" }
+fauxnition-ident = { path = "crates/fauxnition-ident", version = "0.1.0" }
+fauxnition-signals = { path = "crates/fauxnition-signals", version = "0.1.0" }
+fauxnition-sandbox = { path = "crates/fauxnition-sandbox", version = "0.1.0" }
+fauxnition-behavior = { path = "crates/fauxnition-behavior", version = "0.1.0" }
+fauxnition-oracle = { path = "crates/fauxnition-oracle", version = "0.1.0" }
+fauxnition-capture = { path = "crates/fauxnition-capture", version = "0.1.0" }
+fauxnition-js = { path = "crates/fauxnition-js", version = "0.1.0" }
+fauxnition-live = { path = "crates/fauxnition-live", version = "0.1.0" }
+fauxnition-env = { path = "crates/fauxnition-env", version = "0.1.0" }
+fauxnition-vm = { path = "crates/fauxnition-vm", version = "0.1.0" }
+fauxnition-wire = { path = "crates/fauxnition-wire", version = "0.1.0" }
+fauxnition-variants = { path = "crates/fauxnition-variants", version = "0.1.0" }
+fauxnition-report = { path = "crates/fauxnition-report", version = "0.1.0" }
+fauxnition-target = { path = "crates/fauxnition-target", version = "0.1.0" }
+fauxnition-client = { path = "crates/fauxnition-client", version = "0.1.0" }
+fauxnition-client-kasada = { path = "clients/kasada", version = "0.1.0" }
+fauxnition-client-altcha = { path = "clients/altcha", version = "0.1.0" }
+fauxnition-client-sensor = { path = "clients/sensor", version = "0.1.0" }
+fauxnition-codegen = { path = "crates/fauxnition-codegen", version = "0.1.0" }
+fauxnition-client-example = { path = "clients/example", version = "0.1.0" }
 
 aes = "0.9.2"
 aes-gcm = "0.11.0"

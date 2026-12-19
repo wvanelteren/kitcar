@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
-use ignition_client::client::Client;
-use ignition_client::context::{Call, Ctx, Services};
-use ignition_client_altcha::{ID, registration};
+use fauxnition_client::client::Client;
+use fauxnition_client::context::{Call, Ctx, Services};
+use fauxnition_client_altcha::{ID, registration};
 
 const LAB: &str = "http://localhost:8791";
 

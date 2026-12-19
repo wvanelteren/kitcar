@@ -1,4 +1,4 @@
-import { IgnitionError, ErrorKind } from "./errors.js";
+import { FauxnitionError, ErrorKind } from "./errors.js";
 
 const HEADER_BYTES = 8;
 const MAX_JSON_BYTES = 64 * 1024 * 1024;
@@ -28,10 +28,10 @@ export class FrameDecoder {
       const jsonLen = this.buffer.readUInt32BE(0);
       const binLen = this.buffer.readUInt32BE(4);
       if (jsonLen > MAX_JSON_BYTES) {
-        throw new IgnitionError(ErrorKind.Protocol, `frame json length ${jsonLen} exceeds the 64 MiB cap`);
+        throw new FauxnitionError(ErrorKind.Protocol, `frame json length ${jsonLen} exceeds the 64 MiB cap`);
       }
       if (binLen > MAX_BIN_BYTES) {
-        throw new IgnitionError(ErrorKind.Protocol, `frame binary length ${binLen} exceeds the 512 MiB cap`);
+        throw new FauxnitionError(ErrorKind.Protocol, `frame binary length ${binLen} exceeds the 512 MiB cap`);
       }
       const total = HEADER_BYTES + jsonLen + binLen;
       if (this.buffer.length < total) break;

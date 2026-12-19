@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use ignition_core::error::{Error, Result};
-use ignition_pow::input::{Counter, Input};
-use ignition_pow::predicate::Accept;
-use ignition_pow::search::{Challenge as Search, Solution, solve};
+use fauxnition_core::error::{Error, Result};
+use fauxnition_pow::input::{Counter, Input};
+use fauxnition_pow::predicate::Accept;
+use fauxnition_pow::search::{Challenge as Search, Solution, solve};
 
 pub const ROUNDS: usize = 10;
 
@@ -158,9 +158,9 @@ pub fn verify(challenge: &Challenge, start_ts: u64, nonces: &[String]) -> Result
 
     for (round, nonce) in nonces.iter().enumerate() {
         let modulus = challenge.difficulty.saturating_add(round as u32);
-        let digest = ignition_pow::hash::Hash::Sha256.digest(format!("{head}{modulus}{nonce}").as_bytes())?;
+        let digest = fauxnition_pow::hash::Hash::Sha256.digest(format!("{head}{modulus}{nonce}").as_bytes())?;
 
-        if ignition_pow::predicate::remainder(&digest, modulus) != 0 {
+        if fauxnition_pow::predicate::remainder(&digest, modulus) != 0 {
             return Ok(false);
         }
     }

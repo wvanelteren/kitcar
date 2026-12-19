@@ -3,14 +3,14 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ignition-runtime"
+name = "fauxnition-runtime"
 version = "3.1.1"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 dependencies = []
 
 [tool.setuptools]
-packages = ["ignition_runtime"]
+packages = ["fauxnition_runtime"]
 
 [tool.setuptools.package-data]
-ignition_runtime = ["py.typed"]
+fauxnition_runtime = ["py.typed"]

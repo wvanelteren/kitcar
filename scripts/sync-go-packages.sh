@@ -10,7 +10,7 @@ source_root="dist/$bundle/packages/go"
 target_root="packages/go/clients"
 
 if [ ! -d "$source_root" ]; then
-  echo "no generated go packages in $source_root, run ignition client package first" >&2
+  echo "no generated go packages in $source_root, run fauxnition client package first" >&2
   exit 1
 fi
 
@@ -41,7 +41,7 @@ done
 
 echo
 echo "go modules publish from the repository tree by tag, so commit these and then tag:"
-echo "  git tag packages/go/ignition/v<version>"
+echo "  git tag packages/go/fauxnition/v<version>"
 for dir in "$source_root"/*/; do
   echo "  git tag packages/go/clients/$(basename "$dir")/v<version>"
 done

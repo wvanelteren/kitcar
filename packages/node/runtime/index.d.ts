@@ -21,22 +21,22 @@ export declare const ErrorKind: {
   readonly Internal: "internal";
 };
 
-export interface IgnitionErrorExtra {
+export interface FauxnitionErrorExtra {
   retryable?: boolean;
   target?: string;
   op?: string;
   detail?: unknown;
 }
 
-export declare class IgnitionError extends Error {
-  readonly name: "IgnitionError";
+export declare class FauxnitionError extends Error {
+  readonly name: "FauxnitionError";
   readonly kind: ErrorKindValue;
   readonly retryable: boolean;
   readonly target: string | undefined;
   readonly op: string | undefined;
   readonly detail: unknown;
-  constructor(kind: ErrorKindValue, message: string, extra?: IgnitionErrorExtra);
-  static isIgnitionError(value: unknown): value is IgnitionError;
+  constructor(kind: ErrorKindValue, message: string, extra?: FauxnitionErrorExtra);
+  static isFauxnitionError(value: unknown): value is FauxnitionError;
 }
 
 export interface WireError {
@@ -48,7 +48,7 @@ export interface WireError {
   detail?: unknown;
 }
 
-export declare function errorFromWire(payload: WireError | null | undefined): IgnitionError;
+export declare function errorFromWire(payload: WireError | null | undefined): FauxnitionError;
 
 export interface DecodedFrame {
   json: unknown;

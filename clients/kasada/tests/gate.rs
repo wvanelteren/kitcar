@@ -1,9 +1,9 @@
 use serde_json::{Value, json};
 
-use ignition_client::client::{Client, prepare, prepare_params};
-use ignition_client::context::{Call, Ctx, Services};
-use ignition_client::error::ClientError;
-use ignition_client::spec::ClientDescriptor;
+use fauxnition_client::client::{Client, prepare, prepare_params};
+use fauxnition_client::context::{Call, Ctx, Services};
+use fauxnition_client::error::ClientError;
+use fauxnition_client::spec::ClientDescriptor;
 
 const PAGE: &str = "https://www.realestate.com.au/buy";
 
@@ -16,20 +16,20 @@ impl Driver {
     fn new(config: Value) -> Self {
         let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
-            .find(|dir| dir.join("ignition.toml").is_file() || dir.join(".git").is_dir())
+            .find(|dir| dir.join("fauxnition.toml").is_file() || dir.join(".git").is_dir())
             .map(std::path::Path::to_path_buf);
 
         let services = Services::new(
             workspace,
-            std::env::temp_dir().join("ignition-kasada-gate"),
-            std::sync::Arc::new(ignition_client::context::Counters::default()),
+            std::env::temp_dir().join("fauxnition-kasada-gate"),
+            std::sync::Arc::new(fauxnition_client::context::Counters::default()),
         )
         .expect("services");
 
         let ctx = Ctx::new("kasada", "gate", services);
-        let descriptor = ignition_client_kasada::describe().seal().expect("descriptor");
+        let descriptor = fauxnition_client_kasada::describe().seal().expect("descriptor");
         let config = prepare(&descriptor, &descriptor.config, config, "config").expect("config");
-        let client = (ignition_client_kasada::registration().build)(ctx, config).expect("client");
+        let client = (fauxnition_client_kasada::registration().build)(ctx, config).expect("client");
 
         Self { client, descriptor }
     }

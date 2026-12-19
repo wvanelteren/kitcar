@@ -7,8 +7,8 @@ use std::thread;
 use base64::Engine;
 use serde_json::{Value, json};
 
-use ignition_client::client::{Client, prepare, prepare_params};
-use ignition_client::context::{Ctx, Services};
+use fauxnition_client::client::{Client, prepare, prepare_params};
+use fauxnition_client::context::{Ctx, Services};
 
 const SENSOR: &str = r##"
 (function () {
@@ -306,24 +306,24 @@ fn answer(
     }
 }
 
-fn client(config: Value) -> (Box<dyn Client>, ignition_client::spec::ClientDescriptor) {
+fn client(config: Value) -> (Box<dyn Client>, fauxnition_client::spec::ClientDescriptor) {
     let services = Services::detached().expect("services");
     let ctx = Ctx::new("sensor", "test", services);
-    let descriptor = ignition_client_sensor::describe().seal().expect("descriptor");
+    let descriptor = fauxnition_client_sensor::describe().seal().expect("descriptor");
     let config = prepare(&descriptor, &descriptor.config, config, "config").expect("config");
-    let client = (ignition_client_sensor::registration().build)(ctx, config).expect("client");
+    let client = (fauxnition_client_sensor::registration().build)(ctx, config).expect("client");
 
     (client, descriptor)
 }
 
 fn call(
     client: &mut Box<dyn Client>,
-    descriptor: &ignition_client::spec::ClientDescriptor,
+    descriptor: &fauxnition_client::spec::ClientDescriptor,
     op: &str,
     params: Value,
 ) -> Value {
     let params = prepare_params(descriptor, op, params).expect("params");
-    let call = ignition_client::context::Call::detached(op);
+    let call = fauxnition_client::context::Call::detached(op);
 
     client.call(op, params, &call).unwrap_or_else(|error| panic!("{op} failed: {error}"))
 }
@@ -371,7 +371,7 @@ fn the_client_runs_a_sensor_and_carries_the_session_it_produces() {
     assert!(payload.contains("pt=true"), "{payload}");
     assert!(payload.contains("gpu=ANGLE (Apple"), "{payload}");
     assert!(payload.contains("inputs=0"), "{payload}");
-    let zone = ignition_sandbox::profile::Profile::desktop_chrome()
+    let zone = fauxnition_sandbox::profile::Profile::desktop_chrome()
         .intl
         .map(|intl| intl.time_zone)
         .unwrap_or_default();

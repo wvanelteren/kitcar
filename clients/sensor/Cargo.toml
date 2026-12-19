@@ -1,5 +1,5 @@
 [package]
-name = "ignition-client-sensor"
+name = "fauxnition-client-sensor"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,12 +8,12 @@ repository.workspace = true
 description = "Runs an Sensor Bot Manager sensor script headlessly and carries the session it produces"
 
 [dependencies]
-ignition-behavior.workspace = true
-ignition-client.workspace = true
-ignition-core.workspace = true
-ignition-live.workspace = true
-ignition-pow.workspace = true
-ignition-sandbox.workspace = true
+fauxnition-behavior.workspace = true
+fauxnition-client.workspace = true
+fauxnition-core.workspace = true
+fauxnition-live.workspace = true
+fauxnition-pow.workspace = true
+fauxnition-sandbox.workspace = true
 
 base64.workspace = true
 regex.workspace = true

@@ -1,4 +1,4 @@
-import { connect, IgnitionError } from "@airscrape/runtime";
+import { connect, FauxnitionError } from "@airscrape/runtime";
 
 const PAGE = process.env.PAGE ?? "https://www.realestate.com.au/buy/in-sydney,+nsw/list-1";
 
@@ -37,7 +37,7 @@ try {
   console.log(`${found.length} listings`);
   for (const listing of found.slice(0, 10)) console.log(`  https://www.realestate.com.au${listing}`);
 } catch (error) {
-  if (error instanceof IgnitionError) {
+  if (error instanceof FauxnitionError) {
     console.error(`${error.kind}: ${error.message}`);
     process.exitCode = 1;
   } else {

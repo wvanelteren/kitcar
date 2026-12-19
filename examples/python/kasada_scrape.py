@@ -2,7 +2,7 @@ import os
 import re
 import sys
 
-from ignition_runtime import IgnitionError, connect
+from fauxnition_runtime import FauxnitionError, connect
 
 PAGE = os.environ.get("PAGE", "https://www.realestate.com.au/buy/in-sydney,+nsw/list-1")
 LISTING = re.compile(r'href="(/property-[^"]+)"')
@@ -38,7 +38,7 @@ def main() -> int:
             print(f"{len(found)} listings")
             for href in found[:10]:
                 print(f"  https://www.realestate.com.au{href}")
-        except IgnitionError as error:
+        except FauxnitionError as error:
             print(f"{error.kind}: {error}", file=sys.stderr)
             return 1
 

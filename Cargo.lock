@@ -1235,25 +1235,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-behavior"
+name = "fauxnition-behavior"
 version = "0.1.0"
 dependencies = [
- "ignition-core",
- "ignition-crypto",
+ "fauxnition-core",
+ "fauxnition-crypto",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "ignition-capture"
+name = "fauxnition-capture"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64",
  "chrono",
- "ignition-cdp",
- "ignition-core",
- "ignition-probe",
+ "fauxnition-cdp",
+ "fauxnition-core",
+ "fauxnition-probe",
  "indexmap",
  "serde",
  "serde_json",
@@ -1264,14 +1264,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-cdp"
+name = "fauxnition-cdp"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64",
  "futures-util",
- "ignition-core",
- "ignition-net",
+ "fauxnition-core",
+ "fauxnition-net",
  "indexmap",
  "rand",
  "serde",
@@ -1284,7 +1284,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-cli"
+name = "fauxnition-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -1292,29 +1292,29 @@ dependencies = [
  "chrono",
  "clap",
  "hex",
- "ignition-behavior",
- "ignition-capture",
- "ignition-cdp",
- "ignition-client",
- "ignition-codegen",
- "ignition-core",
- "ignition-crypto",
- "ignition-env",
- "ignition-ident",
- "ignition-js",
- "ignition-live",
- "ignition-net",
- "ignition-oracle",
- "ignition-pack",
- "ignition-pow",
- "ignition-probe",
- "ignition-report",
- "ignition-sandbox",
- "ignition-signals",
- "ignition-target",
- "ignition-variants",
- "ignition-vm",
- "ignition-wire",
+ "fauxnition-behavior",
+ "fauxnition-capture",
+ "fauxnition-cdp",
+ "fauxnition-client",
+ "fauxnition-codegen",
+ "fauxnition-core",
+ "fauxnition-crypto",
+ "fauxnition-env",
+ "fauxnition-ident",
+ "fauxnition-js",
+ "fauxnition-live",
+ "fauxnition-net",
+ "fauxnition-oracle",
+ "fauxnition-pack",
+ "fauxnition-pow",
+ "fauxnition-probe",
+ "fauxnition-report",
+ "fauxnition-sandbox",
+ "fauxnition-signals",
+ "fauxnition-target",
+ "fauxnition-variants",
+ "fauxnition-vm",
+ "fauxnition-wire",
  "indexmap",
  "regex",
  "serde",
@@ -1326,13 +1326,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-client"
+name = "fauxnition-client"
 version = "0.1.0"
 dependencies = [
  "base64",
  "chrono",
- "ignition-core",
- "ignition-net",
+ "fauxnition-core",
+ "fauxnition-net",
  "indexmap",
  "serde",
  "serde_json",
@@ -1342,15 +1342,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-client-altcha"
+name = "fauxnition-client-altcha"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "argon2",
  "hex",
  "hmac",
- "ignition-client",
- "ignition-core",
+ "fauxnition-client",
+ "fauxnition-core",
  "pbkdf2",
  "rayon",
  "scrypt",
@@ -1362,30 +1362,30 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-client-example"
+name = "fauxnition-client-example"
 version = "0.1.0"
 dependencies = [
  "base64",
- "ignition-client",
- "ignition-core",
- "ignition-js",
- "ignition-live",
+ "fauxnition-client",
+ "fauxnition-core",
+ "fauxnition-js",
+ "fauxnition-live",
  "serde",
  "serde_json",
  "tracing",
 ]
 
 [[package]]
-name = "ignition-client-kasada"
+name = "fauxnition-client-kasada"
 version = "0.1.0"
 dependencies = [
  "base64",
  "hex",
- "ignition-client",
- "ignition-core",
- "ignition-live",
- "ignition-pow",
- "ignition-sandbox",
+ "fauxnition-client",
+ "fauxnition-core",
+ "fauxnition-live",
+ "fauxnition-pow",
+ "fauxnition-sandbox",
  "percent-encoding",
  "regex",
  "serde",
@@ -1395,16 +1395,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-client-sensor"
+name = "fauxnition-client-sensor"
 version = "0.1.0"
 dependencies = [
  "base64",
- "ignition-behavior",
- "ignition-client",
- "ignition-core",
- "ignition-live",
- "ignition-pow",
- "ignition-sandbox",
+ "fauxnition-behavior",
+ "fauxnition-client",
+ "fauxnition-core",
+ "fauxnition-live",
+ "fauxnition-pow",
+ "fauxnition-sandbox",
  "regex",
  "serde",
  "serde_json",
@@ -1413,17 +1413,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-clientd"
+name = "fauxnition-clientd"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "ignition-client",
- "ignition-client-altcha",
- "ignition-client-example",
- "ignition-client-kasada",
- "ignition-client-sensor",
- "ignition-core",
+ "fauxnition-client",
+ "fauxnition-client-altcha",
+ "fauxnition-client-example",
+ "fauxnition-client-kasada",
+ "fauxnition-client-sensor",
+ "fauxnition-core",
  "serde",
  "serde_json",
  "tracing",
@@ -1431,12 +1431,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-codegen"
+name = "fauxnition-codegen"
 version = "0.1.0"
 dependencies = [
  "hex",
- "ignition-client",
- "ignition-core",
+ "fauxnition-client",
+ "fauxnition-core",
  "indexmap",
  "serde",
  "serde_json",
@@ -1445,7 +1445,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-core"
+name = "fauxnition-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -1463,26 +1463,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-crypto"
+name = "fauxnition-crypto"
 version = "0.1.0"
 dependencies = [
  "aes",
  "cipher",
  "crc32fast",
  "hex",
- "ignition-core",
+ "fauxnition-core",
  "rayon",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "ignition-env"
+name = "fauxnition-env"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "ignition-core",
- "ignition-live",
+ "fauxnition-core",
+ "fauxnition-live",
  "indexmap",
  "serde",
  "serde_json",
@@ -1491,11 +1491,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-ident"
+name = "fauxnition-ident"
 version = "0.1.0"
 dependencies = [
- "ignition-core",
- "ignition-js",
+ "fauxnition-core",
+ "fauxnition-js",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
@@ -1510,13 +1510,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-js"
+name = "fauxnition-js"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64",
- "ignition-core",
- "ignition-crypto",
+ "fauxnition-core",
+ "fauxnition-crypto",
  "indexmap",
  "oxc_allocator",
  "oxc_ast",
@@ -1534,13 +1534,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-live"
+name = "fauxnition-live"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64",
- "ignition-core",
- "ignition-js",
+ "fauxnition-core",
+ "fauxnition-js",
  "indexmap",
  "regex",
  "serde",
@@ -1551,14 +1551,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-net"
+name = "fauxnition-net"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64",
  "byteorder",
  "hex",
- "ignition-core",
+ "fauxnition-core",
  "indexmap",
  "md-5",
  "rand",
@@ -1575,31 +1575,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-oracle"
+name = "fauxnition-oracle"
 version = "0.1.0"
 dependencies = [
- "ignition-core",
+ "fauxnition-core",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "ignition-pack"
+name = "fauxnition-pack"
 version = "0.1.0"
 dependencies = [
- "ignition-core",
+ "fauxnition-core",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "ignition-pow"
+name = "fauxnition-pow"
 version = "0.1.0"
 dependencies = [
  "argon2",
  "hex",
  "hmac",
- "ignition-core",
+ "fauxnition-core",
  "pbkdf2",
  "rayon",
  "scrypt",
@@ -1610,12 +1610,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-probe"
+name = "fauxnition-probe"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "ignition-core",
- "ignition-live",
+ "fauxnition-core",
+ "fauxnition-live",
  "indexmap",
  "serde",
  "serde_json",
@@ -1623,12 +1623,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-report"
+name = "fauxnition-report"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
- "ignition-core",
+ "fauxnition-core",
  "indexmap",
  "regex",
  "serde",
@@ -1638,16 +1638,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-sandbox"
+name = "fauxnition-sandbox"
 version = "0.1.0"
 dependencies = [
  "base64",
  "chrono",
  "flate2",
  "hex",
- "ignition-behavior",
- "ignition-core",
- "ignition-live",
+ "fauxnition-behavior",
+ "fauxnition-core",
+ "fauxnition-live",
  "rand",
  "regex",
  "serde",
@@ -1659,28 +1659,28 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-signals"
+name = "fauxnition-signals"
 version = "0.1.0"
 dependencies = [
- "ignition-core",
- "ignition-crypto",
+ "fauxnition-core",
+ "fauxnition-crypto",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "ignition-target"
+name = "fauxnition-target"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "ignition-core",
- "ignition-ident",
- "ignition-js",
- "ignition-live",
- "ignition-probe",
- "ignition-sandbox",
- "ignition-vm",
- "ignition-wire",
+ "fauxnition-core",
+ "fauxnition-ident",
+ "fauxnition-js",
+ "fauxnition-live",
+ "fauxnition-probe",
+ "fauxnition-sandbox",
+ "fauxnition-vm",
+ "fauxnition-wire",
  "indexmap",
  "regex",
  "serde",
@@ -1691,12 +1691,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-variants"
+name = "fauxnition-variants"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "ignition-core",
- "ignition-wire",
+ "fauxnition-core",
+ "fauxnition-wire",
  "indexmap",
  "serde",
  "serde_json",
@@ -1705,13 +1705,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-vm"
+name = "fauxnition-vm"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "ignition-core",
- "ignition-js",
- "ignition-live",
+ "fauxnition-core",
+ "fauxnition-js",
+ "fauxnition-live",
  "indexmap",
  "oxc_allocator",
  "oxc_ast",
@@ -1726,14 +1726,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "ignition-wire"
+name = "fauxnition-wire"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64",
  "flate2",
- "ignition-core",
- "ignition-live",
+ "fauxnition-core",
+ "fauxnition-live",
  "indexmap",
  "regex",
  "serde",

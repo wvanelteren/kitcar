@@ -14,7 +14,7 @@ pub struct Obfuscated {
 pub const COUNTER_MODE: CounterMode = CounterMode::Uint32;
 
 pub fn parse(encoded: &str) -> Result<Obfuscated, String> {
-    let decoded = ignition_client::shape::decode_bytes(encoded)
+    let decoded = fauxnition_client::shape::decode_bytes(encoded)
         .map_err(|error| format!("obfuscated data is not base64: {error}"))?;
     let value: Value = serde_json::from_slice(&decoded)
         .map_err(|error| format!("obfuscated data is not json: {error}"))?;

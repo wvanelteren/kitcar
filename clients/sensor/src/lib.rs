@@ -12,14 +12,14 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use ignition_client::client::{Client, Registration};
-use ignition_client::context::{Call, Ctx, FetchRequest, HttpOptions, Jar};
-use ignition_client::error::{ClientError, ClientResult};
-use ignition_client::shape::{Shape, field};
-use ignition_client::spec::{Capabilities, ClientDescriptor, Concurrency, OpSpec};
-use ignition_sandbox::machine;
-use ignition_sandbox::profile::Profile;
-use ignition_sandbox::library::{BUILTIN_ID, Library, Record};
+use fauxnition_client::client::{Client, Registration};
+use fauxnition_client::context::{Call, Ctx, FetchRequest, HttpOptions, Jar};
+use fauxnition_client::error::{ClientError, ClientResult};
+use fauxnition_client::shape::{Shape, field};
+use fauxnition_client::spec::{Capabilities, ClientDescriptor, Concurrency, OpSpec};
+use fauxnition_sandbox::machine;
+use fauxnition_sandbox::profile::Profile;
+use fauxnition_sandbox::library::{BUILTIN_ID, Library, Record};
 
 use session::{Session, Settings};
 
@@ -41,7 +41,7 @@ A valid `_abck` is not a guarantee. The edge scores what the payload contains, a
 
 ## Profiles
 
-The sensor is fingerprinted against a browser, so the sandbox mounts a captured device profile. Without a workspace on disk the client falls back to the profile built into the binary, which carries a whole browser surface and is served. Capture your own with `ignition sandbox capture`, list them with `ignition sandbox list`, then name one in `profile`, or set `random_profile` to pick from the library per session. A captured profile carries the canvas the machine renders and the boxes its pages lay out, which the built in one cannot. The transport fingerprint follows the profile's user agent unless `fingerprint` overrides it.
+The sensor is fingerprinted against a browser, so the sandbox mounts a captured device profile. Without a workspace on disk the client falls back to the profile built into the binary, which carries a whole browser surface and is served. Capture your own with `fauxnition sandbox capture`, list them with `fauxnition sandbox list`, then name one in `profile`, or set `random_profile` to pick from the library per session. A captured profile carries the canvas the machine renders and the boxes its pages lay out, which the built in one cannot. The transport fingerprint follows the profile's user agent unless `fingerprint` overrides it.
 
 `farble` perturbs what the profile renders, per session, the way a privacy browser does: the canvas comes back a pixel different, the audio render sums a fraction off and text measures on a scale of its own. The device the profile describes does not change. `run.rendered` names what a session rendered, so two of them can be told apart.
 
@@ -422,7 +422,7 @@ fn config_shape() -> Shape {
             field("page_url", Shape::optional(Shape::Str))
                 .summary("Page the session warms against when an op does not name one"),
             field("profile", Shape::optional(Shape::Str))
-                .summary("Sandbox profile id, from `ignition sandbox list`"),
+                .summary("Sandbox profile id, from `fauxnition sandbox list`"),
             field("random_profile", Shape::Bool)
                 .summary("Pick a captured profile at random")
                 .with_default(json!(false)),

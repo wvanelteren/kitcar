@@ -3,14 +3,14 @@
 Runnable scripts that drive a client through the sidecar, one per language. Each one reaches a live
 endpoint.
 
-Both need a `ignition` binary:
+Both need a `fauxnition` binary:
 
 ```bash
-cargo build -p ignition-clientd
-export IGNITION_BINARY="$PWD/target/debug/ignition"
+cargo build -p fauxnition-clientd
+export FAUXNITION_BINARY="$PWD/target/debug/fauxnition"
 ```
 
-The Kasada scripts mount a graph profile. The binary carries one, so they run as they are. `ignition sandbox capture --graph --open` records your own into `profiles/graph`, and the first one there wins over the bundled graph.
+The Kasada scripts mount a graph profile. The binary carries one, so they run as they are. `fauxnition sandbox capture --graph --open` records your own into `profiles/graph`, and the first one there wins over the bundled graph.
 
 ## Node
 

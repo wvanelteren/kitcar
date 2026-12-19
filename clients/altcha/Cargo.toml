@@ -1,5 +1,5 @@
 [package]
-name = "ignition-client-altcha"
+name = "fauxnition-client-altcha"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,8 +8,8 @@ repository.workspace = true
 description = "Solves ALTCHA proof-of-work challenges without a browser"
 
 [dependencies]
-ignition-client.workspace = true
-ignition-core.workspace = true
+fauxnition-client.workspace = true
+fauxnition-core.workspace = true
 
 aes-gcm.workspace = true
 argon2.workspace = true
