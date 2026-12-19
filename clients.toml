@@ -1,0 +1,22 @@
+[bundle.default]
+targets = ["example", "altcha", "sensor", "kasada"]
+platforms = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-pc-windows-msvc",
+]
+
+[package]
+version = "3.1.1"
+node_scope = "@airscrape"
+python_prefix = "ignition-"
+go_module = "github.com/wvanelteren/ignition/packages/go/clients"
+rust_prefix = "ignition-sdk-"
+license = "MIT"
+repository = "https://github.com/wvanelteren/ignition"
+download_url = "https://github.com/wvanelteren/ignition/releases/download/v{version}/ignition-{triple}"
+node_runtime = "^3.1.1"
+python_runtime = ">=3.1.1"
+go_runtime = "github.com/wvanelteren/ignition/packages/go/ignition v0.1.0"

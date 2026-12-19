@@ -1,0 +1,27 @@
+[package]
+name = "ignition-target"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Target adapter manifests: the only per-research configuration the toolkit needs"
+
+[dependencies]
+ignition-core.workspace = true
+ignition-ident.workspace = true
+ignition-sandbox.workspace = true
+ignition-js.workspace = true
+ignition-live.workspace = true
+ignition-probe.workspace = true
+ignition-vm.workspace = true
+ignition-wire.workspace = true
+
+anyhow.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+tracing.workspace = true

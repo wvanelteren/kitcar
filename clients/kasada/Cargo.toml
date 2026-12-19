@@ -1,0 +1,24 @@
+[package]
+name = "ignition-client-kasada"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Kasada Bot Defence: run the interrogation headlessly and carry the token the edge issues"
+
+[dependencies]
+ignition-client.workspace = true
+ignition-core.workspace = true
+ignition-live.workspace = true
+ignition-pow.workspace = true
+ignition-sandbox.workspace = true
+
+base64.workspace = true
+hex.workspace = true
+percent-encoding.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+url.workspace = true

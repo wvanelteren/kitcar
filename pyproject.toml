@@ -1,0 +1,12 @@
+[build-system]
+requires = ["hatchling>=1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ignition"
+version = "0.1.0"
+description = "Airscrape's V8 sidecar runtime and client"
+requires-python = ">=3.15"
+
+[tool.hatch.build.targets.wheel]
+packages = ["python/src/ignition"]

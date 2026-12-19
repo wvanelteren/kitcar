@@ -1,0 +1,26 @@
+[package]
+name = "ignition-sandbox"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A browser surface built from native bindings, so the shapes a protection inspects are real rather than faked in JavaScript"
+
+[dependencies]
+ignition-behavior.workspace = true
+ignition-core.workspace = true
+ignition-live.workspace = true
+
+base64.workspace = true
+chrono.workspace = true
+flate2.workspace = true
+hex.workspace = true
+rand.workspace = true
+regex.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+url.workspace = true
