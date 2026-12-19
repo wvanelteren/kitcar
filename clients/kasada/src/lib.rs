@@ -380,6 +380,9 @@ fn config_shape() -> Shape {
             field("capture_vector", Shape::Bool)
                 .summary("Keep the signal vector the agent built before it sealed it, for the vector op")
                 .with_default(json!(false)),
+            field("allowed_origins", Shape::list(Shape::Str))
+                .summary("Extra origins the page's scripts may call, beyond page_url's own")
+                .with_default(json!([])),
             field("seed", Shape::optional(Shape::Int))
                 .summary("Seed the random source"),
         ],
@@ -416,6 +419,8 @@ struct Config {
     frames: usize,
     #[serde(default)]
     capture_vector: bool,
+    #[serde(default)]
+    allowed_origins: Vec<String>,
     #[serde(default)]
     seed: Option<u64>,
 }
@@ -520,6 +525,26 @@ impl Kasada {
             None => Vec::new(),
         }
     }
+    fn ensure_loader_session(&mut self) -> ClientResult<()> {
+        if self.session.is_none() {
+            let session = self.fresh()?;
+            self.session = Some(session);
+        }
+
+        if self.session.as_ref().is_some_and(|session| session.page_url().is_empty()) {
+            let url = self.config.page_url.clone().filter(|url| !url.is_empty()).ok_or_else(|| {
+                ClientError::bad_input("loader needs a page_url to mount on")
+            })?;
+            self.session.as_mut().expect("session").navigate(&url)?;
+        }
+
+        if !self.session.as_ref().is_some_and(Session::is_open) {
+            self.session.as_mut().expect("session").mount()?;
+        }
+
+        Ok(())
+    }
+
     fn settings(&self) -> Settings {
         Settings {
             wait_ms: self.config.wait_ms as f64,
@@ -531,6 +556,7 @@ impl Kasada {
             version: self.config.version.clone(),
             frames: self.config.frames,
             capture_vector: self.config.capture_vector,
+            allowed_origins: self.config.allowed_origins.clone(),
         }
     }
 
@@ -764,7 +790,8 @@ impl Client for Kasada {
 
             "loader" => {
                 let entries = params.get("endpoints").cloned().unwrap_or(Value::Null);
-                let session = self.open_session()?;
+                self.ensure_loader_session()?;
+                let session = self.session.as_mut().expect("session");
 
                 let entries = match entries {
                     Value::Array(found) => Value::Array(found),

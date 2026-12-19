@@ -601,8 +601,9 @@ pub fn open(
 
     realm.eval_unit(SOURCES, "")?;
 
-    for slot in 0..page.frames {
+    for _ in 0..page.frames {
         let index = realm.open_frame()?;
+        realm.share_into(index, "globalThis", "__kitcarEmbedder")?;
         realm.share_into(index, "globalThis.__SOURCES", "__SOURCES")?;
 
         install_hosts(
@@ -614,18 +615,7 @@ pub fn open(
 
         realm.eval_unit_in(index, "globalThis.__FRAME = true;", "")?;
         install_environment(&mut realm, Some(index), false)?;
-
-        realm.share_global(index, None, &format!("__kitcarFrameView{slot}"))?;
-        realm.share_value(index, "globalThis.__ENV", &format!("__kitcarFrameEnv{slot}"))?;
-        realm.share_value(index, "globalThis.__PUMP", &format!("__kitcarFramePump{slot}"))?;
-        realm.eval_unit_in(
-            index,
-            "delete globalThis.__ENV; delete globalThis.__PUMP;",
-            "",
-        )?;
     }
-
-    realm.set_global("__kitcarFrameCount", &json!(page.frames))?;
 
     install_hosts(
         &mut realm,
@@ -635,6 +625,39 @@ pub fn open(
     )?;
 
     install_environment(&mut realm, None, page.capture_cipher)?;
+
+    if page.frames > 0 {
+        for slot in 0..page.frames {
+            realm.share_global(slot, None, &format!("__kitcarFrameView{slot}"))?;
+            realm.share_value(slot, "globalThis.__ENV", &format!("__kitcarFrameEnv{slot}"))?;
+            realm.share_value(slot, "globalThis.__PUMP", &format!("__kitcarFramePump{slot}"))?;
+            realm.eval_unit_in(slot, "delete globalThis.__ENV; delete globalThis.__PUMP;", "")?;
+        }
+
+        let pool = format!(
+            r#"(function () {{
+                var pool = [];
+                for (var i = 0; i < {count}; i += 1) {{
+                    var view = globalThis["__kitcarFrameView" + i];
+                    var env = globalThis["__kitcarFrameEnv" + i];
+                    var pump = globalThis["__kitcarFramePump" + i];
+                    if (view && env) pool.push({{ view: view, env: env, pump: pump }});
+                    delete globalThis["__kitcarFrameView" + i];
+                    delete globalThis["__kitcarFrameEnv" + i];
+                    delete globalThis["__kitcarFramePump" + i];
+                }}
+                Object.defineProperty(globalThis, "__kitcarSparePool", {{
+                    value: pool, writable: false, enumerable: false, configurable: false
+                }});
+            }})()"#,
+            count = page.frames
+        );
+        realm.eval_unit(&pool, "kitcar:pool")?;
+
+        for slot in 0..page.frames {
+            realm.share_into(slot, "globalThis.__kitcarSparePool", "__kitcarSparePool")?;
+        }
+    }
 
     for (holder, key) in NATIVE {
         if realm.make_native(holder, key, Some(key)).is_err() {
@@ -723,6 +746,7 @@ impl Graph {
             .invoke(&self.control, "begin", &[json!(name), json!(inline)])?;
 
         let outcome = self.realm.eval_unit(source, name);
+        self.realm.pump_microtasks();
 
         self.realm.invoke(&self.control, "end", &[])?;
 
@@ -747,6 +771,7 @@ impl Graph {
 
     pub fn step(&mut self) -> Result<usize> {
         let ran = self.realm.invoke(&self.control, "step", &[])?;
+        self.realm.pump_microtasks();
         Ok(ran.as_u64().unwrap_or_default() as usize)
     }
 
@@ -758,6 +783,11 @@ impl Graph {
     pub fn cookies(&mut self) -> Result<String> {
         let value = self.realm.invoke(&self.control, "cookies", &[])?;
         Ok(value.as_str().unwrap_or_default().to_string())
+    }
+
+    pub fn set_cookies(&mut self, value: &str) -> Result<()> {
+        self.realm.invoke(&self.control, "setCookies", &[json!(value)])?;
+        Ok(())
     }
 
     pub fn calls(&mut self) -> Result<Value> {

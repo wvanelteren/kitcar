@@ -42,6 +42,10 @@
       return typeof env.cookies === "function" ? env.cookies() : "";
     },
 
+    setCookies: function (value) {
+      return typeof env.setCookies === "function" ? env.setCookies(String(value || "")) : undefined;
+    },
+
     calls: function () {
       return json(env.calls);
     },

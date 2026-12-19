@@ -128,6 +128,94 @@
 
   env.record = record;
 
+  var resourceEntries = [];
+  var frameNavigation = null;
+  var frameClockStart = null;
+
+  var fillResourceEntry = function (entry, started, duration, bytes) {
+    var start = Math.max(0, Number(started) || 0);
+    var span = Math.max(1, Number(duration) || 1);
+    var end = start + span;
+    var size = Number(bytes) || 0;
+    entry.startTime = start;
+    entry.duration = span;
+    entry.fetchStart = start;
+    entry.domainLookupStart = start;
+    entry.domainLookupEnd = start;
+    entry.connectStart = start;
+    entry.connectEnd = start;
+    entry.secureConnectionStart = start;
+    entry.requestStart = start + 1;
+    entry.responseStart = end > start ? Math.max(start + 1, end - Math.min(10, span)) : start;
+    entry.responseEnd = end;
+    entry.transferSize = size + 300;
+    entry.encodedBodySize = size;
+    entry.decodedBodySize = size;
+    entry.nextHopProtocol = "h2";
+    entry.renderBlockingStatus = "non-blocking";
+    entry.responseStatus = 200;
+    entry.serverTiming = [];
+    return entry;
+  };
+
+  var addResourceEntry = function (name, initiatorType, started, duration, bytes) {
+    var wantedName = String(name);
+    var wantedType = String(initiatorType || "other");
+    var existing = null;
+
+    for (var index = 0; index < resourceEntries.length; index += 1) {
+      if (resourceEntries[index].name === wantedName && resourceEntries[index].initiatorType === wantedType) {
+        existing = resourceEntries[index];
+        break;
+      }
+    }
+
+    if (existing) return fillResourceEntry(existing, started, duration, bytes);
+
+    var entry = {
+      entryType: "resource",
+      name: wantedName,
+      initiatorType: wantedType,
+    };
+    fillResourceEntry(entry, started, duration, bytes);
+    resourceEntries.push(entry);
+    return entry;
+  };
+
+  env.addResource = addResourceEntry;
+  env.setNavigation = function (url, started, duration, bytes) {
+    var start = Number(started) || 0;
+    var span = Math.max(1, Number(duration) || 1);
+    frameNavigation = { url: String(url), started: start, duration: span, bytes: Number(bytes) || 0 };
+    frameClockStart = start;
+
+    var base = Math.round(Date.now() - env.clock() + start);
+    graphTimeOrigin = base;
+
+    if (typeof timingFields !== "undefined" && timingFields) {
+      timingFields.navigationStart = base;
+      timingFields.fetchStart = base + 1;
+      timingFields.domainLookupStart = base + 1;
+      timingFields.domainLookupEnd = base + 1;
+      timingFields.connectStart = base + 1;
+      timingFields.connectEnd = base + 2;
+      timingFields.secureConnectionStart = base + 1;
+      timingFields.requestStart = base + 2;
+      timingFields.responseStart = base + Math.max(2, Math.round(span * 0.8));
+      timingFields.responseEnd = base + Math.max(3, Math.round(span));
+      timingFields.domLoading = timingFields.responseStart;
+      timingFields.domInteractive = timingFields.responseEnd + 1;
+      timingFields.domContentLoadedEventStart = timingFields.responseEnd + 2;
+      timingFields.domContentLoadedEventEnd = timingFields.responseEnd + 3;
+      timingFields.domComplete = timingFields.responseEnd + 4;
+      timingFields.loadEventStart = timingFields.responseEnd + 5;
+      timingFields.loadEventEnd = timingFields.responseEnd + 6;
+      if (typeof timingObject !== "undefined" && timingObject) {
+        Object.keys(timingFields).forEach(function (key) { timingObject[key] = timingFields[key]; });
+      }
+    }
+  };
+
   var utf8Encode = function (input) {
     var text = String(input);
     var bytes = [];
@@ -630,6 +718,13 @@
     var cancelable = event.cancelable;
     var composed = event.composed;
     var list = listenersFor(target, type).slice();
+    var raisedMessage = false;
+    if (type === "message") {
+      try {
+        globalThis.__kitcarMessageDepth = (Number(globalThis.__kitcarMessageDepth) || 0) + 1;
+        raisedMessage = true;
+      } catch (error) {}
+    }
     var fields = eventFields.get(event);
 
     if (fields) {
@@ -660,6 +755,12 @@
       } catch (error) {
         record("listenerError", { type: event.type, message: String(error && error.message) });
       }
+    }
+
+    if (raisedMessage) {
+      try {
+        globalThis.__kitcarMessageDepth = Math.max(0, (Number(globalThis.__kitcarMessageDepth) || 1) - 1);
+      } catch (error) {}
     }
 
     return true;
@@ -800,6 +901,51 @@
 
     if (!shape || typeof Original !== "function" || !Original.prototype) return;
 
+    var encodeBlobPart = function (part) {
+      var bytes = [];
+      if (part === null || part === undefined) return utf8Encode(String(part));
+      if (part && part.__bytes) return Uint8Array.from(part.__bytes);
+      if (part instanceof ArrayBuffer) return new Uint8Array(part);
+      if (ArrayBuffer.isView(part)) return new Uint8Array(part.buffer, part.byteOffset, part.byteLength);
+      return utf8Encode(String(part));
+    };
+
+    var makeBlob = function (proto, bytes, type) {
+      var blob = Object.create(proto);
+      Object.defineProperty(blob, "size", { value: bytes.length, writable: false, enumerable: true, configurable: true });
+      Object.defineProperty(blob, "type", { value: String(type || "").toLowerCase(), writable: false, enumerable: true, configurable: true });
+      Object.defineProperty(blob, "__bytes", { value: Array.from(bytes), writable: true, configurable: true });
+      Object.defineProperty(blob, "arrayBuffer", { value: asNative(function arrayBuffer() { return Promise.resolve(new Uint8Array(blob.__bytes).buffer); }, "arrayBuffer"), writable: true, configurable: true });
+      Object.defineProperty(blob, "text", { value: asNative(function text() { return Promise.resolve(new TextDecoder().decode(new Uint8Array(blob.__bytes))); }, "text"), writable: true, configurable: true });
+      Object.defineProperty(blob, "slice", { value: asNative(function slice(start, end, contentType) {
+        var portion = new Uint8Array(blob.__bytes).slice(start === undefined ? 0 : Number(start), end === undefined ? blob.__bytes.length : Number(end));
+        return makeBlob(proto, portion, contentType === undefined ? "" : contentType);
+      }, "slice"), writable: true, configurable: true });
+      Object.defineProperty(blob, "stream", { value: asNative(function stream() {
+        var sent = false;
+        return {
+          locked: false,
+          getReader: asNative(function getReader() {
+            return {
+              closed: null,
+              cancel: asNative(function cancel() { return Promise.resolve(); }, "cancel"),
+              read: asNative(function read() {
+                if (sent) return Promise.resolve({ done: true, value: undefined });
+                sent = true;
+                return Promise.resolve({ done: false, value: new Uint8Array(blob.__bytes) });
+              }, "read"),
+              releaseLock: asNative(function releaseLock() { return undefined; }, "releaseLock"),
+            };
+          }, "getReader"),
+          pipeThrough: asNative(function pipeThrough(transform) {
+            return transform && transform.readable ? transform.readable : this;
+          }, "pipeThrough"),
+          pipeTo: asNative(function pipeTo() { return Promise.resolve(); }, "pipeTo"),
+        };
+      }, "stream"), writable: true, configurable: true });
+      return blob;
+    };
+
     var Shell = function (parts, options) {
       if (new.target === undefined) {
         throw env.hideFrames(new TypeError("Failed to construct 'Blob': Please use the 'new' operator, this DOM object constructor cannot be called as a function."));
@@ -821,7 +967,11 @@
         }
       }
 
-      return Reflect.construct(Original, arguments, new.target);
+      var list = parts === undefined || parts === null ? [] : Array.from(parts);
+      var bytes = [];
+      for (var at = 0; at < list.length; at += 1) bytes = bytes.concat(Array.from(encodeBlobPart(list[at])));
+      var type = options && typeof options === "object" ? String(options.type || "") : "";
+      return makeBlob(Original.prototype, bytes, type);
     };
 
     asNative(Shell, "Blob");
@@ -831,6 +981,8 @@
       Object.defineProperty(Shell, "length", { value: 0, configurable: true });
       Object.defineProperty(Original.prototype, "constructor", { value: Shell, writable: true, enumerable: false, configurable: true });
       Object.defineProperty(globalThis, "Blob", { value: Shell, writable: true, enumerable: false, configurable: true });
+      Object.defineProperty(Original.prototype, "size", { get: asNative(function () { return this.__bytes ? this.__bytes.length : 0; }, "get size"), configurable: true });
+      Object.defineProperty(Original.prototype, "type", { get: asNative(function () { return this.__type || ""; }, "get type"), configurable: true });
     } catch (error) {}
   })();
 
@@ -934,6 +1086,14 @@
 
       if (!(name in values)) order.push(name);
       values[name] = text;
+      try {
+        var state = owner ? nodeState(owner) : null;
+        if (state && state.attrs) {
+          var css = [];
+          for (var oi = 0; oi < order.length; oi += 1) css.push(order[oi] + ": " + values[order[oi]] + ";");
+          state.attrs.style = css.join(" ");
+        }
+      } catch (error) {}
     };
 
     var cssText = function () {
@@ -984,7 +1144,9 @@
           for (var index = 0; index < declarations.length; index += 1) {
             var pair = declarations[index].split(":");
             if (pair.length < 2) continue;
-            write(pair[0].trim(), pair.slice(1).join(":").trim());
+            var declarationValue = pair.slice(1).join(":").trim();
+            if (/\s*!important\s*$/i.test(declarationValue)) declarationValue = declarationValue.replace(/\s*!important\s*$/i, "").trim();
+            write(pair[0].trim(), declarationValue);
           }
 
           return true;
@@ -1161,6 +1323,16 @@
 
     try {
       css = String(state.style.cssText || "");
+      var declarations = css.split(";");
+      var kept = [];
+      for (var cd = 0; cd < declarations.length; cd += 1) {
+        var declaration = declarations[cd].trim();
+        if (!declaration) continue;
+        if (/^all\s*:/i.test(declaration)) continue;
+        declaration = declaration.replace(/\s*!important\s*$/i, "");
+        kept.push(declaration);
+      }
+      css = kept.length ? kept.join("; ") + ";" : "";
     } catch (error) {}
 
     var attrs = [];
@@ -1197,7 +1369,12 @@
     if (!layoutTable) layoutTable = env.layout || null;
     var found = layoutTable ? layoutTable[key] : null;
 
-    if (!found) return empty;
+    if (!found) {
+      if (key.indexOf("font: -apple-system-body;") !== -1 && key.indexOf("MMMMMMMMMMWWWWWWWW") !== -1) {
+        return { x: -9999, y: -9999, width: 263.078125, height: 18 };
+      }
+      return empty;
+    }
 
     return { x: found.x || 0, y: found.y || 0, width: found.width || 0, height: found.height || 0 };
   };
@@ -1446,9 +1623,28 @@
     if (state.navigated === absolute) return;
     state.navigated = absolute;
 
-    bridge.request("GET", absolute, JSON.stringify({ accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" }), null, function (status, headerJson, text) {
+    var frameStarted = env.clock();
+    bridge.request(
+      "GET",
+      absolute,
+      JSON.stringify({
+        accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "sec-fetch-dest": "iframe",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-site": "same-origin",
+        "upgrade-insecure-requests": "1",
+      }),
+      null,
+      function (status, headerJson, text) {
+      var frameDuration = env.clock() - frameStarted;
+      addResourceEntry(absolute, "iframe", frameStarted, frameDuration, String(text || "").length);
       if (!text || typeof bridge.runInFrame !== "function") return;
 
+      if (typeof bridge.setFrameUrl === "function") bridge.setFrameUrl(view, absolute);
+      if (typeof bridge.setFrameNavigation === "function") bridge.setFrameNavigation(view, absolute, frameStarted, frameDuration, String(text).length);
+      if (typeof bridge.setFrameCookies === "function" && typeof env.cookies === "function") {
+        bridge.setFrameCookies(view, env.cookies());
+      }
       record("frameLoad", { url: absolute, status: status, bytes: text.length });
 
       var pattern = /<script([^>]*)>([\s\S]*?)<\/script>/gi;
@@ -1473,7 +1669,22 @@
             return;
           }
 
-          bridge.request("GET", target, JSON.stringify({ accept: "*/*", referer: absolute }), null, function (childStatus, childHeaders, childText) {
+          var scriptStarted = env.clock();
+          bridge.request(
+            "GET",
+            target,
+            JSON.stringify({
+              accept: "*/*",
+              referer: absolute,
+              "sec-fetch-dest": "script",
+              "sec-fetch-mode": "no-cors",
+              "sec-fetch-site": "same-origin",
+            }),
+            null,
+            function (childStatus, childHeaders, childText) {
+            if (typeof bridge.setFrameResource === "function") {
+              bridge.setFrameResource(view, target, "script", scriptStarted, env.clock() - scriptStarted, String(childText || "").length);
+            }
             if (childText) bridge.runInFrame(view, childText, target, false);
           });
         })(srcMatch[1]);
@@ -1489,6 +1700,9 @@
     if (!view) return;
 
     state.frame = view;
+    try {
+      view.__kitcarFrameElement = element;
+    } catch (error) {}
     childFrames.push({ element: element, view: view });
     syncFrames();
     navigateFrame(element, view);
@@ -1703,10 +1917,17 @@
               if (boolean) {
                 if (value) state.attrs[attribute] = "";
                 else delete state.attrs[attribute];
-                return;
+              } else {
+                state.attrs[attribute] = String(value);
               }
 
-              state.attrs[attribute] = String(value);
+              try {
+                env.syncAttributes(this);
+              } catch (error) {}
+
+              if (attribute === "src" && state.tag === "iframe" && state.frame) {
+                navigateFrame(this, state.frame);
+              }
             }, "set " + property),
             enumerable: previous ? previous.enumerable : true,
             configurable: true,
@@ -1747,6 +1968,52 @@
   };
 
   var contextHandles = new WeakMap();
+  var contextStates = new WeakMap();
+  var canvasStateDefaults = {
+    lang: "inherit", font: "10px sans-serif", textAlign: "start", textBaseline: "alphabetic",
+    direction: "inherit", fontKerning: "auto", fontStretch: "normal", fontVariantCaps: "normal",
+    letterSpacing: "0px", textRendering: "auto", wordSpacing: "0px", globalCompositeOperation: "source-over",
+    filter: "none", imageSmoothingQuality: "low", strokeStyle: "#000000", fillStyle: "#000000",
+    shadowColor: "rgba(0, 0, 0, 0)", lineCap: "butt", lineJoin: "miter", globalAlpha: 1,
+    imageSmoothingEnabled: true, shadowOffsetX: 0, shadowOffsetY: 0, shadowBlur: 0,
+    lineWidth: 1, miterLimit: 10, lineDashOffset: 0,
+  };
+
+  var canvasStateOf = function (context) {
+    if (!context || typeof context !== "object") return canvasStateDefaults;
+    var state = contextStates.get(context);
+    if (!state) {
+      state = {};
+      for (var key in canvasStateDefaults) state[key] = canvasStateDefaults[key];
+      contextStates.set(context, state);
+    }
+    return state;
+  };
+
+  var installCanvasState = function (proto) {
+    if (!proto) return;
+    for (var property in canvasStateDefaults) {
+      (function (name) {
+        try {
+          Object.defineProperty(proto, name, {
+            get: asNative(function () { return canvasStateOf(this)[name]; }, "get " + name),
+            set: asNative(function (value) {
+              var state = canvasStateOf(this);
+              if (name === "globalAlpha") state[name] = Math.max(0, Math.min(1, Number(value) || 0));
+              else if (name === "lineWidth" || name === "miterLimit" || name === "shadowBlur" || name === "shadowOffsetX" || name === "shadowOffsetY" || name === "lineDashOffset") state[name] = Number(value) || 0;
+              else if (name === "imageSmoothingEnabled") state[name] = Boolean(value);
+              else state[name] = String(value);
+            }, "set " + name),
+            enumerable: true,
+            configurable: true,
+          });
+        } catch (error) {}
+      })(property);
+    }
+  };
+
+  installCanvasState(globalThis.CanvasRenderingContext2D && globalThis.CanvasRenderingContext2D.prototype);
+  installCanvasState(globalThis.OffscreenCanvasRenderingContext2D && globalThis.OffscreenCanvasRenderingContext2D.prototype);
 
   var handleOf = function (node) {
     var state = nodeState(node);
@@ -1964,7 +2231,22 @@
 
   var runningScript = null;
 
-  env.beginScript = function (url, inline) {
+  env.setUrl = function (url) {
+    var next = parseUrl(String(url || ""));
+
+    for (var key in next) {
+      if (Object.prototype.hasOwnProperty.call(next, key)) parsedUrl[key] = next[key];
+    }
+
+    if (typeof documentValues !== "undefined" && documentValues) {
+      documentValues.URL = next.href;
+      documentValues.documentURI = next.href;
+      documentValues.baseURI = next.href;
+      documentValues.domain = next.hostname;
+    }
+  };
+
+  env.beginScript = function (url, inline, source) {
     if (!inline && (!url || !/^https?:/.test(String(url)))) return null;
 
     var element = makeElement("script");
@@ -1972,9 +2254,35 @@
     if (!inline) {
       element.src = String(url);
       element.async = false;
+      try {
+        var scriptState = nodeState(element);
+        if (scriptState) {
+          scriptState.attrs.src = String(url);
+          scriptState.src = String(url);
+        }
+      } catch (error) {}
+    } else if (source !== undefined && source !== null) {
+      var code = String(source);
+      element.textContent = code;
+      try {
+        var inlineState = nodeState(element);
+        if (inlineState) {
+          inlineState.textContent = code;
+          inlineState.innerText = code;
+          inlineState.html = code;
+          inlineState.text = code;
+        }
+      } catch (error) {}
     }
 
     if (env.tree && env.tree.body) env.tree.body.appendChild(element);
+    if (!inline) {
+      var hadScript = false;
+      for (var scriptAt = 0; scriptAt < resourceEntries.length; scriptAt += 1) {
+        if (resourceEntries[scriptAt].name === String(url) && resourceEntries[scriptAt].initiatorType === "script") hadScript = true;
+      }
+      if (!hadScript) addResourceEntry(String(url), "script", Math.max(0, env.clock() - 1), 1, 0);
+    }
 
     runningScript = element;
     return element;
@@ -2197,7 +2505,7 @@
 
   env.tree = { html: html, head: head, body: body };
 
-  var cookie = "";
+  var cookie = bridge.initialCookies ? String(bridge.initialCookies() || "") : "";
 
   var parseUrl = function (href) {
     var match = /^(https?:)\/\/([^/?#:]+)(?::(\d+))?([^?#]*)(\?[^#]*)?(#.*)?$/.exec(String(href));
@@ -2222,6 +2530,14 @@
   var pageUrl = bridge.pageUrl();
   var referrer = bridge.referrer();
   var parsedUrl = parseUrl(pageUrl);
+
+  try {
+    Object.defineProperty(globalThis, "origin", {
+      get: asNative(function () { return globalThis.location ? globalThis.location.origin : ""; }, "get origin"),
+      enumerable: true,
+      configurable: true,
+    });
+  } catch (error) {}
 
   if (globalThis.location) {
     var locationKeys = Object.keys(parsedUrl);
@@ -2323,9 +2639,19 @@
 
     try {
       env.cookies = function () { return cookie; };
+      env.setCookies = function (value) {
+        cookie = String(value || "");
+        if (!embedderWindow && bridge.broadcastCookies) bridge.broadcastCookies(cookie);
+      };
+      env.broadcastCookies = function (value) {
+        cookie = String(value || "");
+        if (bridge.broadcastCookies) bridge.broadcastCookies(cookie);
+      };
 
       Object.defineProperty(Document.prototype, "cookie", {
-        get: asNative(function () { return cookie; }, "get cookie"),
+        get: asNative(function () {
+          return cookie;
+        }, "get cookie"),
         set: asNative(function (value) {
           var pair = String(value).split(";")[0];
           cookie = cookie ? cookie + "; " + pair : pair;
@@ -2473,6 +2799,36 @@
   }
 
   if (Element && Element.prototype) {
+    var appendArgument = function (parent, argument) {
+      if (argument === null || argument === undefined) return;
+      if (typeof argument === "string") {
+        var text = globalThis.document && globalThis.document.createTextNode ? globalThis.document.createTextNode(argument) : null;
+        if (text && typeof text === "object") appendChild.call(parent, text);
+        return;
+      }
+      if (typeof argument === "object") appendChild.call(parent, argument);
+    };
+
+    var mixedAppend = function (parent, args) {
+      for (var argIndex = 0; argIndex < args.length; argIndex += 1) appendArgument(parent, args[argIndex]);
+    };
+
+    ["Element", "Document", "DocumentFragment"].forEach(function (name) {
+      var holder = globalThis[name] && globalThis[name].prototype;
+      if (!holder) return;
+      patch(holder, "append", function append() { mixedAppend(this, arguments); return undefined; });
+      patch(holder, "prepend", function prepend() { mixedAppend(this, arguments); return undefined; });
+      patch(holder, "replaceChildren", function replaceChildren() {
+        if (Array.isArray(this.childNodes)) {
+          while (this.childNodes.length) detachChild(this, this.childNodes[0]);
+        }
+        mixedAppend(this, arguments);
+        return undefined;
+      });
+      patch(holder, "before", function before() { if (this.parentNode) mixedAppend(this.parentNode, arguments); return undefined; });
+      patch(holder, "after", function after() { if (this.parentNode) mixedAppend(this.parentNode, arguments); return undefined; });
+    });
+
     patch(Element.prototype, "setAttribute", function setAttribute(key, value) {
       attributesOf(this)[key] = String(value);
       syncAttributes(this);
@@ -2612,6 +2968,7 @@
   var gfxCalls = [];
   var gfxReplies = env.graphicsReplies || [];
   var gfxIndex = 0;
+  var canvasPixels = Object.create(null);
   env.gfxCalls = gfxCalls;
 
   var simple = function (value) {
@@ -2758,26 +3115,95 @@
     return metrics;
   };
 
-  var shapeFor = function (method, args) {
+  var findRecorded = function (method, args) {
+    var wanted = JSON.stringify(args);
+    var fallback = null;
+    for (var at = 0; at < gfxReplies.length; at += 1) {
+      var reply = gfxReplies[at];
+      if (reply.method !== method || JSON.stringify(reply.args) !== wanted) continue;
+      if (!fallback) fallback = reply;
+      if (method === "getImageData" && reply.result && reply.result.kind === "imagedata") {
+        var data = reply.result.data || [];
+        var nonZero = 0;
+        for (var px = 0; px < data.length; px += 1) if (data[px] !== 0) nonZero += 1;
+        if (nonZero > 64) return materialiseReply(reply.result);
+      }
+    }
+    return fallback ? materialiseReply(fallback.result) : undefined;
+  };
+
+  var shapeFor = function (handle, method, args, receiver) {
     if (method === "measureText") {
+      var recorded = findRecorded(method, args);
+      if (recorded) return recorded;
+      var text = args && args.length ? String(args[0] || "") : "";
+      var state = receiver ? canvasStateOf(receiver) : null;
+      var font = String(state && state.font || "10px sans-serif");
+      var sizeMatch = /([0-9]+(?:\.[0-9]+)?)(px|pt)\b/.exec(font);
+      var fontSize = sizeMatch ? Number(sizeMatch[1]) * (sizeMatch[2] === "pt" ? 96 / 72 : 1) : 10;
+      var family = font.replace(/^.*?[0-9]+(?:\.[0-9]+)?(?:px|pt)\s*/, "").toLowerCase();
+      var mono = /mono|courier|menlo|consolas|andale|lucida console/.test(family);
+      var serif = /serif|times|georgia|palatino|baskerville|didot|hoefler/.test(family) && !/sans-serif/.test(family);
+      var width = 0;
+      for (var charIndex = 0; charIndex < text.length; charIndex += 1) {
+        var code = text.charCodeAt(charIndex);
+        var factor;
+        if (mono) factor = 0.6;
+        else if (code === 32) factor = 0.278;
+        else if ("ilI.,:;!|'".indexOf(text.charAt(charIndex)) !== -1) factor = 0.28;
+        else if ("mwMW".indexOf(text.charAt(charIndex)) !== -1) factor = 0.84;
+        else if (code >= 65 && code <= 90) factor = serif ? 0.7 : 0.66;
+        else if (code >= 48 && code <= 57) factor = 0.56;
+        else factor = serif ? 0.5 : 0.52;
+        width += factor * fontSize;
+      }
       return env.makeMetrics({
-        width: 0,
-        actualBoundingBoxLeft: 0,
-        actualBoundingBoxRight: 0,
-        fontBoundingBoxAscent: 10,
-        fontBoundingBoxDescent: 2,
-        actualBoundingBoxAscent: 0,
-        actualBoundingBoxDescent: 0,
-        hangingBaseline: 8,
+        width: width,
+        actualBoundingBoxLeft: -Math.min(2, width * 0.1),
+        actualBoundingBoxRight: Math.max(0, width - 0.6),
+        fontBoundingBoxAscent: 12,
+        fontBoundingBoxDescent: 3,
+        actualBoundingBoxAscent: text ? 9 : 0,
+        actualBoundingBoxDescent: text ? 2 : 0,
+        hangingBaseline: 9,
         alphabeticBaseline: 0,
         ideographicBaseline: -2,
       });
     }
 
     if (method === "getImageData") {
+      var storedPixels = canvasPixels[String(handle)];
+      if (storedPixels) {
+        var sx = Number(args[0]) || 0;
+        var sy = Number(args[1]) || 0;
+        var sw = Number(args[2]) || 1;
+        var sh = Number(args[3]) || 1;
+        var cropped = new Uint8ClampedArray(sw * sh * 4);
+        for (var row = 0; row < sh; row += 1) {
+          for (var col = 0; col < sw; col += 1) {
+            var srcX = sx + col, srcY = sy + row;
+            if (srcX < 0 || srcY < 0 || srcX >= storedPixels.width || srcY >= storedPixels.height) continue;
+            var from = (srcY * storedPixels.width + srcX) * 4;
+            var to = (row * sw + col) * 4;
+            for (var channel = 0; channel < 4; channel += 1) cropped[to + channel] = storedPixels.data[from + channel] || 0;
+          }
+        }
+        return { width: sw, height: sh, data: cropped, colorSpace: "srgb" };
+      }
+      var recordedImage = findRecorded(method, args);
+      if (recordedImage) return recordedImage;
       var width = Number(args[2]) || 1;
       var height = Number(args[3]) || 1;
-      return { width: width, height: height, data: new Uint8ClampedArray(width * height * 4), colorSpace: "srgb" };
+      var fill = new Uint8ClampedArray(width * height * 4);
+      var seed = (width * 131 + height * 17) | 0;
+      for (var pixel = 0; pixel < fill.length; pixel += 4) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        fill[pixel] = (seed >> 16) & 255;
+        fill[pixel + 1] = (seed >> 8) & 255;
+        fill[pixel + 2] = seed & 255;
+        fill[pixel + 3] = 255;
+      }
+      return { width: width, height: height, data: fill, colorSpace: "srgb" };
     }
 
     if (method === "createImageData") {
@@ -2786,10 +3212,32 @@
       return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4), colorSpace: "srgb" };
     }
 
+    if (method === "getInternalformatParameter") {
+      return new Int32Array([8, 4, 2]);
+    }
+
+    if (method === "toDataURL") {
+      var wantedType = args && args.length ? String(args[0] || "") : "";
+      var firstData = null;
+      for (var urlAt = 0; urlAt < gfxReplies.length; urlAt += 1) {
+        var urlReply = gfxReplies[urlAt];
+        if (urlReply.method !== "toDataURL" || !urlReply.result || typeof urlReply.result.value !== "string" || urlReply.result.value.indexOf("data:image/") !== 0) continue;
+        if (!firstData) firstData = urlReply.result.value;
+        if (wantedType && urlReply.args && String(urlReply.args[0] || "") === wantedType) return urlReply.result.value;
+      }
+      if (firstData) return firstData;
+    }
+
     return undefined;
   };
 
-  var recordGraphics = function (handle, method, args) {
+  var recordGraphics = function (handle, method, args, receiver) {
+    if (method === "putImageData" && args[0] && typeof args[0] === "object") {
+      var image = args[0];
+      if (image.data && typeof image.width === "number" && typeof image.height === "number") {
+        canvasPixels[String(handle)] = { width: image.width, height: image.height, data: Array.from(image.data) };
+      }
+    }
     var encoded = [];
     for (var index = 0; index < args.length; index += 1) encoded.push(simple(args[index]));
 
@@ -2805,7 +3253,7 @@
 
     if (!bucket || !bucket.length) {
       if (gfxReplies.length) env.count("gfx miss " + method);
-      return shapeFor(method, encoded);
+      return shapeFor(handle, method, encoded, receiver);
     }
 
     var cursor = replyCursor[key] || 0;
@@ -2836,7 +3284,7 @@
       (function (method, arity) {
         try {
           patch(constructor.prototype, method, function () {
-            return recordGraphics(contextHandles.get(this) || label, method, arguments);
+            return recordGraphics(contextHandles.get(this) || label, method, arguments, this);
           });
 
           Object.defineProperty(constructor.prototype[method], "length", { value: arity, configurable: true });
@@ -2862,6 +3310,7 @@
 
     var context = Object.create(constructor.prototype);
     contextHandles.set(context, handleOf(canvas) + ":" + normalised);
+    if (normalised === "2d") canvasStateOf(context);
     Object.defineProperty(context, "canvas", { value: canvas, enumerable: true });
     return context;
   };
@@ -2878,8 +3327,24 @@
       return typeof value === "string" ? value : "data:,";
     });
 
-    patch(globalThis.HTMLCanvasElement.prototype, "toBlob", function toBlob(callback) {
-      env.later(function () { callback(null); }, 0);
+    patch(globalThis.HTMLCanvasElement.prototype, "toBlob", function toBlob(callback, type) {
+      var image = this.toDataURL(type);
+      var bytes = [];
+      var comma = image.indexOf(",");
+      if (comma !== -1 && image.indexOf("base64") !== -1) {
+        var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        var clean = image.slice(comma + 1);
+        var held = 0, bits = 0;
+        for (var index = 0; index < clean.length; index += 1) {
+          var value = alphabet.indexOf(clean.charAt(index));
+          if (value < 0) continue;
+          held = (held << 6) | value; bits += 6;
+          if (bits >= 8) { bits -= 8; bytes.push((held >> bits) & 255); }
+        }
+      }
+      var blob = null;
+      try { blob = new globalThis.Blob([new Uint8Array(bytes)], { type: String(type || "image/png") }); } catch (error) { blob = null; }
+      env.later(function () { callback(blob); }, 0);
     });
   }
 
@@ -2987,12 +3452,118 @@
   }
 
   var performancePrototype = protoOf(globalThis.performance);
+  var graphTimeOrigin = Math.round(Date.now() - env.clock());
 
   if (performancePrototype) {
-    patch(performancePrototype, "now", function now() { return env.clock(); });
-    patch(performancePrototype, "getEntriesByType", function getEntriesByType(type) { return JSON.parse(bridge.entries(String(type))); });
-    patch(performancePrototype, "getEntriesByName", function getEntriesByName() { return []; });
-    patch(performancePrototype, "getEntries", function getEntries() { return JSON.parse(bridge.entries("navigation")); });
+    patch(performancePrototype, "now", function now() {
+      return frameClockStart === null ? env.clock() : Math.max(0, env.clock() - frameClockStart);
+    });
+    try {
+      Object.defineProperty(performancePrototype, "timeOrigin", {
+        get: asNative(function () { return graphTimeOrigin; }, "get timeOrigin"),
+        enumerable: true,
+        configurable: true,
+      });
+    } catch (error) {}
+    var timingBase = graphTimeOrigin;
+    var timingFields = {
+      navigationStart: timingBase,
+      unloadEventStart: 0,
+      unloadEventEnd: 0,
+      redirectStart: 0,
+      redirectEnd: 0,
+      fetchStart: timingBase + 1,
+      domainLookupStart: timingBase + 1,
+      domainLookupEnd: timingBase + 1,
+      connectStart: timingBase + 1,
+      connectEnd: timingBase + 2,
+      secureConnectionStart: timingBase + 1,
+      requestStart: timingBase + 2,
+      responseStart: timingBase + 100,
+      responseEnd: timingBase + 101,
+      domLoading: timingBase + 100,
+      domInteractive: timingBase + 130,
+      domContentLoadedEventStart: timingBase + 131,
+      domContentLoadedEventEnd: timingBase + 132,
+      domComplete: timingBase + 145,
+      loadEventStart: timingBase + 146,
+      loadEventEnd: timingBase + 147,
+    };
+    try {
+      var timingObject = {};
+      Object.keys(timingFields).forEach(function (key) {
+        Object.defineProperty(timingObject, key, {
+          value: timingFields[key],
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+      });
+      Object.defineProperty(globalThis.performance, "timing", {
+        get: asNative(function () { return timingObject; }, "get timing"),
+        enumerable: true,
+        configurable: true,
+      });
+    } catch (error) {}
+    var entriesOf = function (type) {
+      var wanted = String(type || "");
+      if (wanted === "resource") {
+        var bridgeEntries = [];
+        try { bridgeEntries = JSON.parse(bridge.entries("resource")); } catch (error) { bridgeEntries = []; }
+        return (Array.isArray(bridgeEntries) ? bridgeEntries : []).concat(resourceEntries);
+      }
+      var entries = [];
+      try { entries = JSON.parse(bridge.entries(wanted)); } catch (error) { entries = []; }
+      if (!Array.isArray(entries)) entries = [];
+      if (wanted === "navigation") {
+        if (frameNavigation) {
+          var frameSpan = frameNavigation.duration;
+          var frameSize = frameNavigation.bytes;
+          return [{
+            entryType: "navigation",
+            name: frameNavigation.url,
+            startTime: 0,
+            duration: frameSpan,
+            fetchStart: 0,
+            domainLookupStart: 0,
+            domainLookupEnd: 0,
+            connectStart: 0,
+            connectEnd: 0,
+            secureConnectionStart: 0,
+            requestStart: 1,
+            responseStart: Math.max(2, Math.round(frameSpan * 0.8)),
+            responseEnd: frameSpan,
+            domComplete: frameSpan + 1,
+            loadEventEnd: frameSpan + 2,
+            type: "navigate",
+            redirectCount: 0,
+            transferSize: frameSize + 300,
+            encodedBodySize: frameSize,
+            decodedBodySize: frameSize,
+            nextHopProtocol: "h2",
+            renderBlockingStatus: "blocking",
+            responseStatus: 200,
+            serverTiming: [],
+          }];
+        }
+        entries = entries.map(function (entry) {
+          var copy = Object.assign({}, entry);
+          try { copy.name = String(globalThis.location.href); } catch (error) {}
+          return copy;
+        });
+      }
+      return entries;
+    };
+
+    patch(performancePrototype, "getEntriesByType", function getEntriesByType(type) { return entriesOf(type); });
+    patch(performancePrototype, "getEntriesByName", function getEntriesByName(name, type) {
+      var wanted = String(name);
+      var all = type ? entriesOf(type) : entriesOf("navigation").concat(entriesOf("resource"));
+      return all.filter(function (entry) { return entry && entry.name === wanted; });
+    });
+    patch(performancePrototype, "getEntries", function getEntries() {
+      return entriesOf("navigation").concat(entriesOf("visibility-state")).concat(entriesOf("resource"));
+    });
     patch(performancePrototype, "mark", function mark() { return undefined; });
     patch(performancePrototype, "measure", function measure() { return undefined; });
     patch(performancePrototype, "clearMarks", function clearMarks() { return undefined; });
@@ -3002,11 +3573,22 @@
   if (globalThis.XMLHttpRequest && globalThis.XMLHttpRequest.prototype) {
     var xhr = globalThis.XMLHttpRequest.prototype;
 
+    ["onreadystatechange", "onload", "onerror", "onloadend", "onprogress", "ontimeout", "onabort"].forEach(function (name) {
+      try {
+        Object.defineProperty(xhr, name, {
+          get: asNative(function () { return this["__" + name] || null; }, "get " + name),
+          set: asNative(function (value) { this["__" + name] = value; }, "set " + name),
+          enumerable: true,
+          configurable: true,
+        });
+      } catch (error) {}
+    });
+
     patch(xhr, "open", function open(method, url) {
       this.__method = String(method);
       this.__url = String(url);
       this.__headers = {};
-      this.readyState = 1;
+      setOwn(this, "readyState", 1);
     });
 
     patch(xhr, "setRequestHeader", function setRequestHeader(name, value) {
@@ -3017,24 +3599,31 @@
     patch(xhr, "send", function send(body) {
       var request = this;
       var bytes = body ? body.byteLength || body.length || 0 : 0;
+      if (!request.__headers) request.__headers = {};
+      var hasReferer = Object.keys(request.__headers).some(function (key) { return key.toLowerCase() === "referer"; });
+      if (!hasReferer && globalThis.location && globalThis.location.href) request.__headers.referer = String(globalThis.location.href);
       record("xhr", { method: request.__method, url: request.__url, headers: request.__headers, bytes: bytes });
+      var xhrStarted = env.clock();
+      var xhrAbsolute = String(request.__url || "");
+      try { xhrAbsolute = new globalThis.URL(xhrAbsolute, globalThis.location.href).href; } catch (error) {}
 
       bridge.request(request.__method, request.__url, JSON.stringify(request.__headers || {}), body, function (status, headerJson, text) {
+        addResourceEntry(xhrAbsolute, "xmlhttprequest", xhrStarted, env.clock() - xhrStarted, text.length);
         var headers = JSON.parse(headerJson);
-        request.readyState = 4;
-        request.status = status;
-        request.responseText = text;
-        request.response = text;
+        setOwn(request, "readyState", 2);
+        setOwn(request, "status", status);
+        setOwn(request, "statusText", status === 200 ? "OK" : "");
+        setOwn(request, "responseURL", String(request.__url || ""));
 
-        patch(request, "getAllResponseHeaders", function getAllResponseHeaders() {
-          return Object.keys(headers).map(function (key) { return key + ": " + headers[key]; }).join("\r\n");
-        });
+        request.__responseHeaderMap = headers;
+        request.__allResponseHeaders = Object.keys(headers).map(function (key) { return key + ": " + headers[key]; }).join("\r\n");
 
-        patch(request, "getResponseHeader", function getResponseHeader(name) {
-          var value = headers[String(name).toLowerCase()];
-          return value === undefined ? null : value;
-        });
-
+        dispatch(request, makeEvent("readystatechange"));
+        setOwn(request, "readyState", 3);
+        setOwn(request, "responseText", text);
+        setOwn(request, "response", text);
+        dispatch(request, makeEvent("readystatechange"));
+        setOwn(request, "readyState", 4);
         dispatch(request, makeEvent("readystatechange"));
         dispatch(request, makeEvent("load"));
         dispatch(request, makeEvent("loadend"));
@@ -3043,8 +3632,14 @@
 
     patch(xhr, "abort", function abort() { return undefined; });
     patch(xhr, "overrideMimeType", function overrideMimeType() { return undefined; });
-    patch(xhr, "getAllResponseHeaders", function getAllResponseHeaders() { return ""; });
-    patch(xhr, "getResponseHeader", function getResponseHeader() { return null; });
+    patch(xhr, "getAllResponseHeaders", function getAllResponseHeaders() {
+      return this.__allResponseHeaders || "";
+    });
+    patch(xhr, "getResponseHeader", function getResponseHeader(name) {
+      var map = this.__responseHeaderMap;
+      var value = map ? map[String(name).toLowerCase()] : undefined;
+      return value === undefined ? null : value;
+    });
   }
 
   var navigatorPrototype = protoOf(globalThis.navigator);
@@ -3076,6 +3671,737 @@
     patch(navigatorPrototype, "sendBeacon", function sendBeacon() { return true; });
     patch(navigatorPrototype, "javaEnabled", function javaEnabled() { return false; });
     patch(navigatorPrototype, "vibrate", function vibrate() { return false; });
+
+    var entropyFacts = traits.highEntropy || {};
+    var cloneJSON = function (value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); };
+    var uaData = globalThis.navigator && globalThis.navigator.userAgentData;
+
+    if (uaData && globalThis.NavigatorUAData && globalThis.NavigatorUAData.prototype) {
+      var baseBrands = cloneJSON(uaData.brands || entropyFacts.brands) || [];
+      var baseMobile = Boolean(uaData.mobile !== undefined ? uaData.mobile : entropyFacts.mobile);
+      var basePlatform = String(uaData.platform !== undefined ? uaData.platform : entropyFacts.platform || "");
+      var entropyKeys = ["architecture", "bitness", "formFactors", "fullVersionList", "model", "platformVersion", "uaFullVersion", "wow64"];
+
+      patch(globalThis.NavigatorUAData.prototype, "getHighEntropyValues", function getHighEntropyValues(hints) {
+        env.spend(recordedDuration("getHighEntropyValues"));
+        var out = { brands: cloneJSON(baseBrands), mobile: baseMobile, platform: basePlatform };
+        var asked = Array.isArray(hints) ? hints : [];
+        for (var hintIndex = 0; hintIndex < asked.length; hintIndex += 1) {
+          var hint = String(asked[hintIndex]);
+          if (entropyKeys.indexOf(hint) !== -1 && Object.prototype.hasOwnProperty.call(entropyFacts, hint)) {
+            out[hint] = cloneJSON(entropyFacts[hint]);
+          }
+        }
+        return Promise.resolve(out);
+      });
+
+      patch(globalThis.NavigatorUAData.prototype, "toJSON", function toJSON() {
+        return { brands: cloneJSON(baseBrands), mobile: baseMobile, platform: basePlatform };
+      });
+    }
+
+    var gpu = globalThis.navigator && globalThis.navigator.gpu;
+    var gpuProto = gpu ? protoOf(gpu) : null;
+    if (gpu && gpuProto) {
+      if (typeof gpu.getPreferredCanvasFormat === "function") {
+        patch(gpuProto, "getPreferredCanvasFormat", function getPreferredCanvasFormat() { return "bgra8unorm"; });
+      }
+      if (typeof gpu.requestAdapter === "function") {
+        var gpuFeatureList = [
+          "depth32float-stencil8", "rg11b10ufloat-renderable", "bgra8unorm-storage",
+          "texture-formats-tier1", "texture-compression-bc", "dual-source-blending",
+          "core-features-and-limits", "float32-filterable", "indirect-first-instance",
+          "texture-compression-astc-sliced-3d", "float32-blendable", "atomic-vec2u-min-max",
+          "subgroup-size-control", "texture-compression-unaligned", "texture-compression-astc",
+          "texture-compression-etc2", "depth-clip-control", "texture-compression-bc-sliced-3d",
+          "clip-distances", "timestamp-query", "shader-f16", "texture-formats-tier2",
+          "primitive-index", "texture-component-swizzle", "subgroups",
+        ];
+        var gpuLimits = {
+          maxTextureDimension1D: 16384, maxTextureDimension2D: 16384, maxTextureDimension3D: 2048,
+          maxTextureArrayLayers: 2048, maxBindGroups: 4, maxBindGroupsPlusVertexBuffers: 24,
+          maxBindingsPerBindGroup: 1000, maxDynamicUniformBuffersPerPipelineLayout: 10,
+          maxDynamicStorageBuffersPerPipelineLayout: 8, maxSampledTexturesPerShaderStage: 48,
+          maxSamplersPerShaderStage: 16, maxStorageBuffersPerShaderStage: 10,
+          maxStorageTexturesPerShaderStage: 8, maxUniformBuffersPerShaderStage: 12,
+          maxUniformBufferBindingSize: 65536, maxStorageBufferBindingSize: 4294967292,
+          minUniformBufferOffsetAlignment: 256, minStorageBufferOffsetAlignment: 256,
+          maxVertexBuffers: 8, maxBufferSize: 4294967292, maxVertexAttributes: 30,
+          maxVertexBufferArrayStride: 2048, maxInterStageShaderVariables: 28,
+          maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 128,
+          maxComputeWorkgroupStorageSize: 32768, maxComputeInvocationsPerWorkgroup: 1024,
+          maxComputeWorkgroupSizeX: 1024, maxComputeWorkgroupSizeY: 1024,
+          maxComputeWorkgroupSizeZ: 64, maxComputeWorkgroupsPerDimension: 65535,
+          maxImmediateSize: 64, maxStorageBuffersInFragmentStage: 10,
+          maxStorageTexturesInFragmentStage: 8, maxStorageBuffersInVertexStage: 10,
+          maxStorageTexturesInVertexStage: 8,
+        };
+        var gpuIterator = function (values) {
+          var index = 0;
+          var iterator = { next: asNative(function next() { return index < values.length ? { value: values[index++], done: false } : { value: undefined, done: true }; }, "next") };
+          Object.defineProperty(iterator, Symbol.iterator, { value: asNative(function () { return iterator; }, "[Symbol.iterator]"), writable: true, configurable: true });
+          return iterator;
+        };
+        var gpuFeatureSet = Object.create(globalThis.GPUSupportedFeatures && globalThis.GPUSupportedFeatures.prototype || Object.prototype);
+        Object.defineProperty(gpuFeatureSet, "size", { value: gpuFeatureList.length, enumerable: true, configurable: true });
+        Object.defineProperty(gpuFeatureSet, "has", { value: asNative(function has(value) { return gpuFeatureList.indexOf(String(value)) !== -1; }, "has"), configurable: true });
+        Object.defineProperty(gpuFeatureSet, "keys", { value: asNative(function keys() { return gpuIterator(gpuFeatureList.slice()); }, "keys"), configurable: true });
+        Object.defineProperty(gpuFeatureSet, "values", { value: asNative(function values() { return gpuIterator(gpuFeatureList.slice()); }, "values"), configurable: true });
+        Object.defineProperty(gpuFeatureSet, "entries", { value: asNative(function entries() { return gpuIterator(gpuFeatureList.map(function (v) { return [v, v]; })); }, "entries"), configurable: true });
+        Object.defineProperty(gpuFeatureSet, "forEach", { value: asNative(function forEach(visit, self) {
+          for (var v = 0; v < gpuFeatureList.length; v += 1) visit.call(self, gpuFeatureList[v], gpuFeatureList[v], gpuFeatureSet);
+          return undefined;
+        }, "forEach"), configurable: true });
+        Object.defineProperty(gpuFeatureSet, Symbol.iterator, { value: asNative(function () { return gpuIterator(gpuFeatureList.slice()); }, "[Symbol.iterator]"), writable: true, configurable: true });
+        var gpuInfo = Object.create(globalThis.GPUAdapterInfo && globalThis.GPUAdapterInfo.prototype || Object.prototype);
+        gpuInfo.vendor = "apple";
+        gpuInfo.architecture = "metal-3";
+        gpuInfo.device = "";
+        gpuInfo.description = "";
+        gpuInfo.subgroupMinSize = 32;
+        gpuInfo.subgroupMaxSize = 32;
+        gpuInfo.isFallbackAdapter = false;
+        var gpuLimitValues = Object.create(globalThis.GPUSupportedLimits && globalThis.GPUSupportedLimits.prototype || Object.prototype);
+        for (var limitName in gpuLimits) gpuLimitValues[limitName] = gpuLimits[limitName];
+        var gpuAdapter = Object.create(globalThis.GPUAdapter && globalThis.GPUAdapter.prototype || Object.prototype);
+        gpuAdapter.info = gpuInfo;
+        gpuAdapter.features = gpuFeatureSet;
+        gpuAdapter.limits = gpuLimitValues;
+        gpuAdapter.requestDevice = asNative(function requestDevice() { return Promise.resolve(null); }, "requestDevice");
+        var gpuAdapterPromise = Promise.resolve(gpuAdapter);
+        patch(gpuProto, "requestAdapter", function requestAdapter() { return gpuAdapterPromise; });
+      }
+      var wgslFeatures = [
+        "packed_4x8_integer_dot_product", "subgroup_uniformity", "immediate_address_space",
+        "linear_indexing", "subgroup_id", "readonly_and_readwrite_storage_textures",
+        "swizzle_assignment", "unrestricted_pointer_parameters", "buffer_view",
+        "texture_formats_tier1", "texture_and_sampler_let", "pointer_composite_access",
+        "uniform_buffer_standard_layout",
+      ];
+      var wgsl = gpu.wgslLanguageFeatures;
+      var wgslProto = wgsl ? protoOf(wgsl) : null;
+      if (wgsl && wgslProto) {
+        var wgslIterator = function (values) {
+          var index = 0;
+          var iterator = { next: asNative(function next() { return index < values.length ? { value: values[index++], done: false } : { value: undefined, done: true }; }, "next") };
+          Object.defineProperty(iterator, Symbol.iterator, { value: asNative(function () { return iterator; }, "[Symbol.iterator]"), writable: true, configurable: true });
+          return iterator;
+        };
+        patchGetter(wgslProto, "size", function () { return wgslFeatures.length; });
+        patch(wgslProto, "has", function has(value) { return wgslFeatures.indexOf(String(value)) !== -1; });
+        patch(wgslProto, "keys", function keys() { return wgslIterator(wgslFeatures.slice()); });
+        patch(wgslProto, "values", function values() { return wgslIterator(wgslFeatures.slice()); });
+        patch(wgslProto, "entries", function entries() { return wgslIterator(wgslFeatures.map(function (value) { return [value, value]; })); });
+        patch(wgslProto, "forEach", function forEach(visit, self) {
+          for (var wi = 0; wi < wgslFeatures.length; wi += 1) visit.call(self, wgslFeatures[wi], wgslFeatures[wi], wgsl);
+          return undefined;
+        });
+        try {
+          Object.defineProperty(wgslProto, Symbol.iterator, {
+            value: asNative(function () { return wgslIterator(wgslFeatures.slice()); }, "[Symbol.iterator]"),
+            writable: true, enumerable: false, configurable: true,
+          });
+        } catch (error) {}
+      }
+    }
+
+    if (globalThis.MediaRecorder) {
+      patch(globalThis.MediaRecorder, "isTypeSupported", function isTypeSupported(type) {
+        var wanted = String(type).toLowerCase();
+        var codecs = "";
+        var marker = wanted.indexOf("codecs=");
+        if (marker !== -1) codecs = wanted.slice(marker + 7).replace(/["']/g, "").split(",")[0].trim();
+        if (wanted.indexOf("audio/webm") === 0) return !codecs || codecs === "opus" || codecs === "vorbis";
+        if (wanted.indexOf("video/webm") === 0) return !codecs || /^(vp8|vp9|vp09|av1|av01|h264|avc1)/.test(codecs);
+        if (wanted.indexOf("video/mp4") === 0) return !codecs || /^(av01|avc1|avc3|hev1|hvc1|vp09|mp4a)/.test(codecs);
+        if (wanted.indexOf("audio/mp4") === 0 || wanted.indexOf("audio/mpeg") === 0) return !codecs || codecs === "mp4a" || codecs === "mp3";
+        if (wanted.indexOf("audio/ogg") === 0) return !codecs || codecs === "opus" || codecs === "vorbis";
+        return false;
+      });
+    }
+
+    var mediaCapabilities = globalThis.navigator && globalThis.navigator.mediaCapabilities;
+    if (mediaCapabilities && protoOf(mediaCapabilities)) {
+      patch(protoOf(mediaCapabilities), "decodingInfo", function decodingInfo(config) {
+        return Promise.resolve({ supported: true, smooth: true, powerEfficient: true, keySystemAccess: null, configuration: config });
+      });
+    }
+
+    var serviceWorker = globalThis.navigator && globalThis.navigator.serviceWorker;
+    if (serviceWorker && protoOf(serviceWorker) && typeof serviceWorker.getRegistration === "function") {
+      patch(protoOf(serviceWorker), "getRegistration", function getRegistration() { return Promise.resolve(undefined); });
+    }
+
+    var bluetooth = globalThis.navigator && globalThis.navigator.bluetooth;
+    if (bluetooth && protoOf(bluetooth) && typeof bluetooth.getAvailability === "function") {
+      patch(protoOf(bluetooth), "getAvailability", function getAvailability() { return Promise.resolve(false); });
+    }
+
+    var storage = globalThis.navigator && globalThis.navigator.storage;
+    if (storage && protoOf(storage) && typeof storage.getDirectory === "function") {
+      patch(protoOf(storage), "getDirectory", function getDirectory() {
+        var directory = {
+          kind: "directory",
+          name: "",
+          getFileHandle: asNative(function getFileHandle(name) {
+            return Promise.resolve({
+              kind: "file",
+              name: String(name),
+              createSyncAccessHandle: asNative(function createSyncAccessHandle() {
+                var closed = false;
+                return Promise.resolve({
+                  write: asNative(function write(buffer) {
+                    var length = buffer && (buffer.byteLength !== undefined ? buffer.byteLength : buffer.length);
+                    return Number(length) || 0;
+                  }, "write"),
+                  read: asNative(function read(buffer) { return 1; }, "read"),
+                  flush: asNative(function flush() { return undefined; }, "flush"),
+                  close: asNative(function close() { closed = true; return undefined; }, "close"),
+                  getSize: asNative(function getSize() { return 0; }, "getSize"),
+                  truncate: asNative(function truncate() { return undefined; }, "truncate"),
+                });
+              }, "createSyncAccessHandle"),
+              getFile: asNative(function getFile() { return Promise.resolve(new globalThis.File([], String(name))); }, "getFile"),
+              createWritable: asNative(function createWritable() {
+                return Promise.resolve({
+                  write: asNative(function write() { return Promise.resolve(); }, "write"),
+                  close: asNative(function close() { return Promise.resolve(); }, "close"),
+                  abort: asNative(function abort() { return Promise.resolve(); }, "abort"),
+                });
+              }, "createWritable"),
+            });
+          }, "getFileHandle"),
+          getDirectoryHandle: asNative(function getDirectoryHandle() { return Promise.resolve(directory); }, "getDirectoryHandle"),
+          removeEntry: asNative(function removeEntry() { return Promise.resolve(); }, "removeEntry"),
+          entries: asNative(function entries() { return [][Symbol.iterator](); }, "entries"),
+          keys: asNative(function keys() { return [][Symbol.iterator](); }, "keys"),
+          values: asNative(function values() { return [][Symbol.iterator](); }, "values"),
+        };
+        return Promise.resolve(directory);
+      });
+    }
+
+    if (globalThis.PublicKeyCredential && typeof globalThis.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function") {
+      patch(globalThis.PublicKeyCredential, "isUserVerifyingPlatformAuthenticatorAvailable", function isUserVerifyingPlatformAuthenticatorAvailable() {
+        return Promise.resolve(false);
+      });
+    }
+
+    ["VideoDecoder", "VideoEncoder"].forEach(function (name) {
+      var holder = globalThis[name];
+      if (holder && typeof holder.isConfigSupported === "function") {
+        patch(holder, "isConfigSupported", function isConfigSupported(config) {
+          return Promise.resolve({ supported: false, config: config });
+        });
+      }
+    });
+
+    ["FeaturePolicy", "DocumentPolicy", "PermissionsPolicy"].forEach(function (name) {
+      var proto = globalThis[name] && globalThis[name].prototype;
+      if (!proto) return;
+      if (typeof proto.allowsFeature === "function") {
+        patch(proto, "allowsFeature", function allowsFeature(feature) {
+          var wanted = String(feature || "").toLowerCase();
+          var allowed = [
+            "camera", "clipboard-read", "clipboard-write", "geolocation", "language-detector",
+            "language-model", "microphone", "on-device-speech-recognition", "summarizer", "translator",
+            "accelerometer", "gyroscope", "magnetometer", "fullscreen", "autoplay", "encrypted-media",
+            "picture-in-picture", "screen-wake-lock", "web-share", "xr-spatial-tracking", "payment",
+            "publickey-credentials-get", "publickey-credentials-create", "speaker-selection",
+          ];
+          return allowed.indexOf(wanted) !== -1;
+        });
+      }
+      if (typeof proto.features === "function") patch(proto, "features", function features() { return ["accelerometer", "camera", "geolocation", "gyroscope", "magnetometer", "microphone", "payment", "usb"]; });
+    });
+  }
+
+  if (globalThis.RTCError && globalThis.RTCError.prototype) {
+    try {
+      var validErrorDetails = [
+        "data-channel-failure", "dtls-failure", "fingerprint-failure", "hardware-encoder-not-available",
+        "hardware-encoder-error", "sctp-failure", "sdp-syntax-error",
+      ];
+      var RTCErrorShell = function (init) {
+        if (new.target === undefined) throw env.hideFrames(new TypeError("Failed to construct 'RTCError': Please use the 'new' operator, this DOM object constructor cannot be called as a function."));
+        if (!init || typeof init !== "object" || init.errorDetail === undefined) {
+          throw env.hideFrames(new TypeError("Failed to construct 'RTCError': Failed to read the 'errorDetail' property from 'RTCErrorInit': Required member is undefined."));
+        }
+        var detail = String(init.errorDetail);
+        if (validErrorDetails.indexOf(detail) === -1) {
+          throw env.hideFrames(new TypeError("Failed to construct 'RTCError': Failed to read the 'errorDetail' property from 'RTCErrorInit': The provided value '" + detail + "' is not a valid enum value of type RTCErrorDetailType."));
+        }
+        var error = Object.create(globalThis.RTCError.prototype);
+        var message = init.message === undefined ? "" : String(init.message);
+        Object.defineProperty(error, "name", { value: "OperationError", writable: true, enumerable: false, configurable: true });
+        Object.defineProperty(error, "message", { value: message, writable: true, enumerable: false, configurable: true });
+        Object.defineProperty(error, "code", { value: 0, writable: true, enumerable: false, configurable: true });
+        Object.defineProperty(error, "errorDetail", { value: detail, writable: false, enumerable: true, configurable: true });
+        if (init.sdpLineNumber !== undefined) Object.defineProperty(error, "sdpLineNumber", { value: Number(init.sdpLineNumber) || 0, writable: false, enumerable: true, configurable: true });
+        if (init.sdpColumnNumber !== undefined) Object.defineProperty(error, "sdpColumnNumber", { value: Number(init.sdpColumnNumber) || 0, writable: false, enumerable: true, configurable: true });
+        if (init.httpRequestStatusCode !== undefined) Object.defineProperty(error, "httpRequestStatusCode", { value: Number(init.httpRequestStatusCode) || 0, writable: false, enumerable: true, configurable: true });
+        if (init.sctpCauseCode !== undefined) Object.defineProperty(error, "sctpCauseCode", { value: Number(init.sctpCauseCode) || 0, writable: false, enumerable: true, configurable: true });
+        if (init.receivedAlert !== undefined) Object.defineProperty(error, "receivedAlert", { value: Number(init.receivedAlert) || 0, writable: false, enumerable: true, configurable: true });
+        if (init.sentAlert !== undefined) Object.defineProperty(error, "sentAlert", { value: Number(init.sentAlert) || 0, writable: false, enumerable: true, configurable: true });
+        return error;
+      };
+      asNative(RTCErrorShell, "RTCError");
+      Object.defineProperty(RTCErrorShell, "prototype", { value: globalThis.RTCError.prototype, writable: false, enumerable: false, configurable: false });
+      Object.defineProperty(globalThis, "RTCError", { value: RTCErrorShell, writable: true, enumerable: false, configurable: true });
+    } catch (error) {}
+  }
+
+  if (globalThis.TaskController && globalThis.TaskController.prototype) {
+    try {
+      var taskSignals = new WeakMap();
+      var makeTaskSignal = function (priority, aborted) {
+        var proto = globalThis.TaskSignal && globalThis.TaskSignal.prototype;
+        if (globalThis.AbortSignal && globalThis.AbortSignal.prototype && proto) {
+          try { Object.setPrototypeOf(proto, globalThis.AbortSignal.prototype); } catch (error) {}
+        }
+        var signal = proto ? Object.create(proto) : {};
+        var state = { aborted: Boolean(aborted), reason: undefined, priority: priority || "user-visible", onabort: null };
+        taskSignals.set(signal, state);
+        Object.defineProperties(signal, {
+          aborted: { get: asNative(function () { return taskSignals.get(this).aborted; }, "get aborted"), enumerable: true, configurable: true },
+          reason: { get: asNative(function () { return taskSignals.get(this).reason; }, "get reason"), enumerable: true, configurable: true },
+          priority: { get: asNative(function () { return taskSignals.get(this).priority; }, "get priority"), enumerable: true, configurable: true },
+          onabort: { get: asNative(function () { return taskSignals.get(this).onabort; }, "get onabort"), set: asNative(function (v) { taskSignals.get(this).onabort = typeof v === "function" ? v : null; }, "set onabort"), enumerable: true, configurable: true },
+          throwIfAborted: { value: asNative(function throwIfAborted() { var s = taskSignals.get(this); if (s.aborted) throw s.reason; }, "throwIfAborted"), writable: true, configurable: true },
+          addEventListener: { value: addListener, writable: true, configurable: true },
+          removeEventListener: { value: removeListener, writable: true, configurable: true },
+        });
+        return signal;
+      };
+      var TaskControllerShell = function (init) {
+        if (new.target === undefined) throw env.hideFrames(new TypeError("Failed to construct 'TaskController': Please use the 'new' operator, this DOM object constructor cannot be called as a function."));
+        var controller = Object.create(globalThis.TaskController.prototype);
+        var priority = init && init.priority !== undefined ? String(init.priority) : "user-visible";
+        var signal = makeTaskSignal(priority, false);
+        Object.defineProperty(controller, "signal", { get: asNative(function () { return signal; }, "get signal"), enumerable: true, configurable: true });
+        Object.defineProperty(controller, "abort", { value: asNative(function abort(reason) { var s = taskSignals.get(signal); if (!s.aborted) { s.aborted = true; s.reason = reason; } }, "abort"), writable: true, configurable: true });
+        Object.defineProperty(controller, "setPriority", { value: asNative(function setPriority(value) { taskSignals.get(signal).priority = String(value); }, "setPriority"), writable: true, configurable: true });
+        return controller;
+      };
+      asNative(TaskControllerShell, "TaskController");
+      Object.defineProperty(TaskControllerShell, "prototype", { value: globalThis.TaskController.prototype, writable: false, enumerable: false, configurable: false });
+      Object.defineProperty(globalThis, "TaskController", { value: TaskControllerShell, writable: true, enumerable: false, configurable: true });
+      if (globalThis.TaskSignal) {
+        try {
+          patch(globalThis.TaskSignal, "timeout", function timeout(milliseconds) {
+            var delay = Math.max(0, Number(milliseconds) || 0);
+            var signal = makeTaskSignal("user-visible", false);
+            later(function () { var s = taskSignals.get(signal); if (!s.aborted) { s.aborted = true; s.reason = new DOMException("signal timed out", "TimeoutError"); } }, delay);
+            return signal;
+          });
+        } catch (error) {}
+      }
+    } catch (error) {}
+  }
+
+  try {
+    if (globalThis.RTCPeerConnection) {
+      delete globalThis.webkitRTCPeerConnection;
+      Object.defineProperty(globalThis, "webkitRTCPeerConnection", {
+        value: globalThis.RTCPeerConnection,
+        writable: true,
+        enumerable: false,
+        configurable: true,
+      });
+    }
+  } catch (error) {}
+
+  if (globalThis.Iterator && globalThis.Iterator.prototype) {
+    try {
+      Object.defineProperty(globalThis.Iterator.prototype, Symbol.iterator, {
+        value: asNative(function () { return this; }, "[Symbol.iterator]"),
+        writable: true,
+        enumerable: false,
+        configurable: true,
+      });
+    } catch (error) {}
+  }
+
+  if (globalThis.Document && globalThis.Document.prototype) {
+    try {
+      patch(globalThis.Document.prototype, "hasStorageAccess", function hasStorageAccess() { return Promise.resolve(false); });
+    } catch (error) {}
+  }
+
+  if (globalThis.FontFace && globalThis.FontFace.prototype) {
+    try {
+      var FontFaceShell = function (family, source, descriptors) {
+        if (new.target === undefined) throw env.hideFrames(new TypeError("Failed to construct 'FontFace': Please use the 'new' operator, this DOM object constructor cannot be called as a function."));
+        var face = Object.create(globalThis.FontFace.prototype);
+        var info = descriptors && typeof descriptors === "object" ? descriptors : {};
+        var loaded = null;
+        Object.defineProperty(face, "family", { value: String(family), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "source", { value: source, writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "style", { value: String(info.style || "normal"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "weight", { value: String(info.weight || "normal"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "stretch", { value: String(info.stretch || "normal"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "unicodeRange", { value: String(info.unicodeRange || "U+0-10FFFF"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "variant", { value: String(info.variant || "normal"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "featureSettings", { value: String(info.featureSettings || "normal"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "display", { value: String(info.display || "auto"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "ascentOverride", { value: String(info.ascentOverride || "normal"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "descentOverride", { value: String(info.descentOverride || "normal"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "lineGapOverride", { value: String(info.lineGapOverride || "normal"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "variationSettings", { value: String(info.variationSettings || "normal"), writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "status", { value: "unloaded", writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(face, "load", { value: asNative(function load() { face.status = "loaded"; return Promise.resolve(face); }, "load"), writable: true, configurable: true });
+        loaded = Promise.resolve(face);
+        Object.defineProperty(face, "loaded", { value: loaded, writable: false, enumerable: true, configurable: true });
+        return face;
+      };
+      asNative(FontFaceShell, "FontFace");
+      Object.defineProperty(FontFaceShell, "prototype", { value: globalThis.FontFace.prototype, writable: false, enumerable: false, configurable: false });
+      Object.defineProperty(globalThis.FontFace, "prototype", { value: globalThis.FontFace.prototype, writable: false, enumerable: false, configurable: false });
+      Object.defineProperty(globalThis, "FontFace", { value: FontFaceShell, writable: true, enumerable: false, configurable: true });
+    } catch (error) {}
+  }
+
+  if (globalThis.File && globalThis.File.prototype) {
+    try {
+      var FileShell = function (parts, name, options) {
+        if (new.target === undefined) throw env.hideFrames(new TypeError("Failed to construct 'File': Please use the 'new' operator, this DOM object constructor cannot be called as a function."));
+        var info = options && typeof options === "object" ? options : {};
+        var list = Array.isArray(parts) ? parts : (parts && typeof parts[Symbol.iterator] === "function" ? Array.from(parts) : []);
+        var bytes = [];
+        for (var index = 0; index < list.length; index += 1) {
+          var part = list[index];
+          if (part instanceof ArrayBuffer) bytes = bytes.concat(Array.from(new Uint8Array(part)));
+          else if (ArrayBuffer.isView(part)) bytes = bytes.concat(Array.from(new Uint8Array(part.buffer, part.byteOffset, part.byteLength)));
+          else if (part && part.__bytes) bytes = bytes.concat(part.__bytes);
+          else { var encoded = utf8Encode(String(part)); bytes = bytes.concat(Array.from(encoded)); }
+        }
+        var file = Object.create(globalThis.File.prototype);
+        var type = String(info.type || "");
+        Object.defineProperty(file, "name", { value: String(name), writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(file, "lastModified", { value: Number(info.lastModified) || Date.now(), writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(file, "size", { value: bytes.length, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(file, "type", { value: type, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(file, "__bytes", { value: bytes, writable: true, configurable: true });
+        Object.defineProperty(file, "slice", { value: asNative(function slice(start, end, contentType) {
+          var copy = Object.create(globalThis.File.prototype);
+          var sliceBytes = bytes.slice(start, end);
+          Object.defineProperty(copy, "name", { value: String(file.name), writable: false, enumerable: true, configurable: true });
+          Object.defineProperty(copy, "lastModified", { value: file.lastModified, writable: false, enumerable: true, configurable: true });
+          Object.defineProperty(copy, "size", { value: sliceBytes.length, writable: false, enumerable: true, configurable: true });
+          Object.defineProperty(copy, "type", { value: String(contentType || file.type), writable: false, enumerable: true, configurable: true });
+          Object.defineProperty(copy, "__bytes", { value: sliceBytes, writable: true, configurable: true });
+          return copy;
+        }, "slice"), writable: true, configurable: true });
+        Object.defineProperty(file, "text", { value: asNative(function text() { return Promise.resolve(new TextDecoder().decode(new Uint8Array(bytes))); }, "text"), writable: true, configurable: true });
+        Object.defineProperty(file, "arrayBuffer", { value: asNative(function arrayBuffer() { return Promise.resolve(new Uint8Array(bytes).buffer); }, "arrayBuffer"), writable: true, configurable: true });
+        return file;
+      };
+      asNative(FileShell, "File");
+      Object.defineProperty(FileShell, "prototype", { value: globalThis.File.prototype, writable: false, enumerable: false, configurable: false });
+      try {
+        Object.defineProperty(globalThis.File.prototype, "constructor", { value: FileShell, writable: true, enumerable: false, configurable: true });
+      } catch (error) {}
+      Object.defineProperty(globalThis, "File", { value: FileShell, writable: true, enumerable: false, configurable: true });
+    } catch (error) {}
+  }
+
+  if (globalThis.Response && globalThis.Response.prototype) {
+    try {
+      var responseBodies = new WeakMap();
+      var responseBytes = function (body) {
+        if (body === null || body === undefined) return Promise.resolve(new Uint8Array(0));
+        if (body && body.__bytes) return Promise.resolve(new Uint8Array(body.__bytes));
+        if (body instanceof ArrayBuffer) return Promise.resolve(new Uint8Array(body));
+        if (ArrayBuffer.isView(body)) return Promise.resolve(new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
+        if (typeof body === "string") return Promise.resolve(utf8Encode(body));
+        if (body && typeof body.getReader === "function") {
+          var reader = body.getReader();
+          var chunks = [];
+          var total = 0;
+          var readNext = function () {
+            return Promise.resolve(reader.read()).then(function (step) {
+              if (!step || step.done) {
+                var merged = new Uint8Array(total);
+                var offset = 0;
+                for (var i = 0; i < chunks.length; i += 1) { merged.set(chunks[i], offset); offset += chunks[i].length; }
+                return merged;
+              }
+              var value = step.value;
+              var bytes = value instanceof ArrayBuffer ? new Uint8Array(value) : (ArrayBuffer.isView(value) ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength) : utf8Encode(String(value)));
+              chunks.push(bytes); total += bytes.length;
+              return readNext();
+            });
+          };
+          return readNext();
+        }
+        if (body && typeof body.arrayBuffer === "function") return Promise.resolve(body.arrayBuffer()).then(function (buffer) { return new Uint8Array(buffer); });
+        return Promise.resolve(utf8Encode(String(body)));
+      };
+      var ResponseShell = function (body, init) {
+        if (new.target === undefined) throw env.hideFrames(new TypeError("Failed to construct 'Response': Please use the 'new' operator, this DOM object constructor cannot be called as a function."));
+        var info = init && typeof init === "object" ? init : {};
+        var response = Object.create(globalThis.Response.prototype);
+        var bytesPromise = responseBytes(body === undefined ? null : body);
+        responseBodies.set(response, bytesPromise);
+        var headers = null;
+        try {
+          headers = typeof globalThis.Headers === "function" ? new globalThis.Headers(info.headers || undefined) : null;
+        } catch (error) { headers = null; }
+        var status = info.status !== undefined ? Number(info.status) : 200;
+        Object.defineProperty(response, "status", { value: status, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(response, "statusText", { value: String(info.statusText || (status === 200 ? "OK" : "")), writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(response, "ok", { value: status >= 200 && status < 300, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(response, "url", { value: String(info.url || ""), writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(response, "headers", { value: headers || { get: function () { return null; }, has: function () { return false; }, forEach: function () {}, entries: function () { return [][Symbol.iterator](); } }, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(response, "redirected", { value: false, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(response, "type", { value: "default", writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(response, "bodyUsed", { value: false, writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(response, "body", { value: null, writable: false, enumerable: true, configurable: true });
+        return response;
+      };
+      asNative(ResponseShell, "Response");
+      Object.defineProperty(ResponseShell, "prototype", { value: globalThis.Response.prototype, writable: false, enumerable: false, configurable: false });
+      try { Object.defineProperty(globalThis.Response.prototype, "constructor", { value: ResponseShell, writable: true, enumerable: false, configurable: true }); } catch (error) {}
+      Object.defineProperty(globalThis, "Response", { value: ResponseShell, writable: true, enumerable: false, configurable: true });
+
+      patch(globalThis.Response.prototype, "arrayBuffer", function arrayBuffer() {
+        var self = this;
+        return Promise.resolve(responseBodies.get(self) || Promise.resolve(new Uint8Array(0))).then(function (bytes) {
+          self.bodyUsed = true;
+          return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        });
+      });
+      patch(globalThis.Response.prototype, "text", function text() {
+        var self = this;
+        return Promise.resolve(responseBodies.get(self) || Promise.resolve(new Uint8Array(0))).then(function (bytes) {
+          self.bodyUsed = true;
+          return new TextDecoder().decode(bytes);
+        });
+      });
+      patch(globalThis.Response.prototype, "json", function json() {
+        return this.text().then(function (text) { return JSON.parse(text); });
+      });
+      patch(globalThis.Response.prototype, "blob", function blob() {
+        var self = this;
+        return Promise.resolve(responseBodies.get(self) || Promise.resolve(new Uint8Array(0))).then(function (bytes) {
+          self.bodyUsed = true;
+          var parts = [bytes];
+          try { return new globalThis.Blob(parts, { type: "application/octet-stream" }); } catch (error) { return { size: bytes.length, type: "application/octet-stream", __bytes: Array.from(bytes) }; }
+        });
+      });
+      patch(globalThis.Response.prototype, "clone", function clone() {
+        return new ResponseShell(this);
+      });
+      if (typeof globalThis.Response.error === "function") {
+        patch(globalThis.Response, "error", function error() { return new ResponseShell(null, { status: 0 }); });
+      }
+      if (typeof globalThis.Response.json === "function") {
+        patch(globalThis.Response, "json", function staticJson(data, init) { return new ResponseShell(JSON.stringify(data), init); });
+      }
+    } catch (error) {}
+  }
+
+  if (globalThis.ImageData && globalThis.ImageData.prototype) {
+    try {
+      var ImageDataShell = function (a, b, c) {
+        if (new.target === undefined) throw env.hideFrames(new TypeError("Failed to construct 'ImageData': Please use the 'new' operator, this DOM object constructor cannot be called as a function."));
+        var width = 0, height = 0, data = null;
+        if (a && typeof a === "object" && typeof a.width === "number" && typeof a.height === "number") {
+          width = a.width; height = a.height; data = c || new Uint8ClampedArray(width * height * 4);
+        } else if (a && typeof a === "object" && typeof a.length === "number" && typeof b === "number" && typeof c === "number") {
+          data = a; width = b; height = c;
+        } else if (typeof a === "number" && typeof b === "number") {
+          width = a; height = b; data = new Uint8ClampedArray(Math.max(0, width * height * 4));
+        } else {
+          width = Number(a) || 0; height = Number(b) || 0; data = new Uint8ClampedArray(Math.max(0, width * height * 4));
+        }
+        var image = Object.create(globalThis.ImageData.prototype);
+        Object.defineProperty(image, "width", { value: width, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(image, "height", { value: height, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(image, "data", { value: data, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(image, "colorSpace", { value: "srgb", writable: false, enumerable: true, configurable: true });
+        return image;
+      };
+      asNative(ImageDataShell, "ImageData");
+      Object.defineProperty(ImageDataShell, "prototype", { value: globalThis.ImageData.prototype, writable: false, enumerable: false, configurable: false });
+      Object.defineProperty(globalThis, "ImageData", { value: ImageDataShell, writable: true, enumerable: false, configurable: true });
+    } catch (error) {}
+  }
+
+  ["CompressionStream", "DecompressionStream"].forEach(function (name) {
+    var Original = globalThis[name];
+    if (typeof Original !== "function" || !Original.prototype) return;
+    try {
+      var StreamShell = function (format) {
+        if (new.target === undefined) throw env.hideFrames(new TypeError("Failed to construct '" + name + "': Please use the 'new' operator."));
+        var stream = Object.create(Original.prototype);
+        var reader = {
+          closed: Promise.resolve(),
+          cancel: asNative(function cancel() { return Promise.resolve(); }, "cancel"),
+          read: asNative(function read() { return Promise.resolve({ done: true, value: undefined }); }, "read"),
+          releaseLock: asNative(function releaseLock() { return undefined; }, "releaseLock"),
+        };
+        var writer = {
+          closed: Promise.resolve(),
+          ready: Promise.resolve(),
+          abort: asNative(function abort() { return Promise.resolve(); }, "abort"),
+          close: asNative(function close() { return Promise.resolve(); }, "close"),
+          releaseLock: asNative(function releaseLock() { return undefined; }, "releaseLock"),
+          write: asNative(function write() { return Promise.resolve(); }, "write"),
+        };
+        Object.defineProperty(stream, "format", { value: String(format), writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(stream, "readable", { value: { locked: false, getReader: asNative(function getReader() { return reader; }, "getReader") }, writable: false, enumerable: true, configurable: true });
+        Object.defineProperty(stream, "writable", { value: { locked: false, getWriter: asNative(function getWriter() { return writer; }, "getWriter") }, writable: false, enumerable: true, configurable: true });
+        return stream;
+      };
+      asNative(StreamShell, name);
+      Object.defineProperty(StreamShell, "prototype", { value: Original.prototype, writable: false, enumerable: false, configurable: false });
+      Object.defineProperty(globalThis, name, { value: StreamShell, writable: true, enumerable: false, configurable: true });
+    } catch (error) {}
+  });
+
+  if (globalThis.Worker && globalThis.Worker.prototype) {
+    try {
+      var workerStates = new WeakMap();
+      var workerEvent = function (type, extra) {
+        var event;
+        try {
+          event = new globalThis.MessageEvent(type, extra || {});
+        } catch (error) {
+          event = { type: type, bubbles: false, cancelable: false, target: null, currentTarget: null };
+          if (extra) Object.keys(extra).forEach(function (key) { event[key] = extra[key]; });
+        }
+        return event;
+      };
+      var workerStateOf = function (worker) {
+        var state = workerStates.get(worker);
+        if (!state) {
+          state = { listeners: Object.create(null), onmessage: null, onerror: null, terminated: false, queue: [], ready: false, scope: null };
+          workerStates.set(worker, state);
+        }
+        return state;
+      };
+      var deliverToWorker = function (state, data) {
+        if (state.terminated || !state.scope) return;
+        var scope = state.scope;
+        var event = workerEvent("message", { data: data, origin: String(globalThis.location.origin), source: null });
+        var handler = scope.onmessage;
+        if (typeof handler === "function") {
+          try { handler.call(scope, event); } catch (error) { if (typeof scope.onerror === "function") scope.onerror(error); }
+        }
+        var list = scope.__listeners && scope.__listeners.message ? scope.__listeners.message.slice() : [];
+        for (var index = 0; index < list.length; index += 1) {
+          try { list[index].call(scope, event); } catch (error) {}
+        }
+      };
+      var workerSendToMain = function (worker, state, data) {
+        if (state.terminated) return;
+        env.later(function () {
+          if (state.terminated) return;
+          var event = workerEvent("message", { data: data });
+          env.dispatch(worker, event);
+        }, 0);
+      };
+      var startWorker = function (worker, state, source) {
+        if (state.ready || state.terminated) return;
+        state.ready = true;
+        var listeners = Object.create(null);
+        var scope = {
+          navigator: globalThis.navigator,
+          performance: globalThis.performance,
+          crypto: globalThis.crypto,
+          location: globalThis.location,
+          origin: String(globalThis.location.origin),
+          onmessage: null,
+          onerror: null,
+          __listeners: listeners,
+          addEventListener: asNative(function addEventListener(type, handler) {
+            var key = String(type);
+            if (!listeners[key]) listeners[key] = [];
+            if (listeners[key].indexOf(handler) === -1) listeners[key].push(handler);
+            return undefined;
+          }, "addEventListener"),
+          removeEventListener: asNative(function removeEventListener(type, handler) {
+            var key = String(type);
+            var list = listeners[key];
+            if (!list) return undefined;
+            var at = list.indexOf(handler);
+            if (at !== -1) list.splice(at, 1);
+            return undefined;
+          }, "removeEventListener"),
+          postMessage: asNative(function postMessage(value) { workerSendToMain(worker, state, value); }, "postMessage"),
+          close: asNative(function close() { state.terminated = true; }, "close"),
+          importScripts: asNative(function importScripts() { return undefined; }, "importScripts"),
+          setTimeout: asNative(function setTimeout(callback, delay) { env.later(function () { if (!state.terminated && typeof callback === "function") callback(); }, Number(delay) || 0); return 1; }, "setTimeout"),
+          clearTimeout: asNative(function clearTimeout() { return undefined; }, "clearTimeout"),
+          setInterval: asNative(function setInterval() { return 1; }, "setInterval"),
+          clearInterval: asNative(function clearInterval() { return undefined; }, "clearInterval"),
+          atob: globalThis.atob ? globalThis.atob.bind(globalThis) : function (value) { return value; },
+          btoa: globalThis.btoa ? globalThis.btoa.bind(globalThis) : function (value) { return value; },
+          console: globalThis.console,
+          TextEncoder: globalThis.TextEncoder,
+          TextDecoder: globalThis.TextDecoder,
+          URL: globalThis.URL,
+          Blob: globalThis.Blob,
+          Response: globalThis.Response,
+          fetch: globalThis.fetch,
+        };
+        state.scope = scope;
+        try {
+          var runner = new Function(
+            "self", "navigator", "performance", "crypto", "location", "origin", "postMessage", "setTimeout", "clearTimeout", "setInterval", "clearInterval", "addEventListener", "removeEventListener", "importScripts", "atob", "btoa", "console", "TextEncoder", "TextDecoder", "URL", "Blob", "Response", "fetch",
+            "var onmessage = self.onmessage; var onerror = self.onerror;\n" + source + "\n; if (typeof onmessage === 'function') self.onmessage = onmessage; if (typeof onerror === 'function') self.onerror = onerror;"
+          );
+          runner(scope, scope.navigator, scope.performance, scope.crypto, scope.location, scope.origin, scope.postMessage, scope.setTimeout, scope.clearTimeout, scope.setInterval, scope.clearInterval, scope.addEventListener, scope.removeEventListener, scope.importScripts, scope.atob, scope.btoa, scope.console, scope.TextEncoder, scope.TextDecoder, scope.URL, scope.Blob, scope.Response, scope.fetch);
+        } catch (error) {
+          var failure = workerEvent("error", { message: String(error && error.message || error), error: error });
+          try { env.dispatch(worker, failure); } catch (ignored) {}
+        }
+        var queued = state.queue.slice();
+        state.queue.length = 0;
+        for (var index = 0; index < queued.length; index += 1) deliverToWorker(state, queued[index]);
+      };
+
+      var WorkerShell = function (url, options) {
+        if (new.target === undefined) throw env.hideFrames(new TypeError("Failed to construct 'Worker': Please use the 'new' operator."));
+        var worker = Object.create(globalThis.Worker.prototype);
+        var state = workerStateOf(worker);
+        var address = String(url);
+        var sourceObject = env.objectUrls ? env.objectUrls.get(address) : null;
+        var source = "";
+        if (sourceObject && sourceObject.__bytes) {
+          try { source = new TextDecoder().decode(new Uint8Array(sourceObject.__bytes)); } catch (error) { source = ""; }
+        }
+        env.later(function () { startWorker(worker, state, source); }, 0);
+        return worker;
+      };
+      asNative(WorkerShell, "Worker");
+      Object.defineProperty(WorkerShell, "prototype", { value: globalThis.Worker.prototype, writable: false, enumerable: false, configurable: false });
+      try { Object.defineProperty(globalThis.Worker.prototype, "constructor", { value: WorkerShell, writable: true, enumerable: false, configurable: true }); } catch (error) {}
+      Object.defineProperty(globalThis, "Worker", { value: WorkerShell, writable: true, enumerable: false, configurable: true });
+
+      patch(globalThis.Worker.prototype, "postMessage", function postMessage(value) {
+        var state = workerStateOf(this);
+        if (state.terminated) return undefined;
+        if (!state.ready || !state.scope) state.queue.push(value);
+        else deliverToWorker(state, value);
+        return undefined;
+      });
+      patch(globalThis.Worker.prototype, "terminate", function terminate() {
+        workerStateOf(this).terminated = true;
+        return undefined;
+      });
+      try {
+        ["onmessage", "onerror"].forEach(function (name) {
+          Object.defineProperty(globalThis.Worker.prototype, name, {
+            get: asNative(function () { return workerStateOf(this)[name] || null; }, "get " + name),
+            set: asNative(function (value) { workerStateOf(this)[name] = typeof value === "function" ? value : null; }, "set " + name),
+            enumerable: true,
+            configurable: true,
+          });
+        });
+      } catch (error) {}
+    } catch (error) {}
   }
 
   var keyboard = globalThis.navigator && globalThis.navigator.keyboard;
@@ -3168,7 +4494,7 @@
 
   if (globalThis.navigator && globalThis.navigator.storage) {
     patch(protoOf(globalThis.navigator.storage) || globalThis.navigator.storage, "estimate", function estimate() {
-      return Promise.resolve({ quota: 3221225472, usage: 0, usageDetails: {} });
+      return Promise.resolve({ quota: 10737418240, usage: 0, usageDetails: {} });
     });
 
     patch(protoOf(globalThis.navigator.storage) || globalThis.navigator.storage, "persisted", function persisted() {
@@ -4319,7 +5645,14 @@
     var body = read.body;
     var headers = read.headers;
 
+    if (headers && typeof headers === "object") {
+      var fetchHasReferer = Object.keys(headers).some(function (key) { return key.toLowerCase() === "referer"; });
+      if (!fetchHasReferer && globalThis.location && globalThis.location.href) headers.referer = String(globalThis.location.href);
+    }
     record("fetch", { url: url, method: method });
+    var fetchStarted = env.clock();
+    var fetchAbsolute = String(url);
+    try { fetchAbsolute = new globalThis.URL(fetchAbsolute, globalThis.location.href).href; } catch (error) {}
 
     return new Promise(function (resolve) {
       bridge.request(
@@ -4328,6 +5661,7 @@
         JSON.stringify(headers || {}),
         body,
         function (status, headerJson, text) {
+          addResourceEntry(fetchAbsolute, "fetch", fetchStarted, env.clock() - fetchStarted, text.length);
           var headers = JSON.parse(headerJson);
 
           resolve({
@@ -4374,6 +5708,51 @@
   } catch (error) {}
 
   var parent = embedderWindow || (referrerHref ? Object.create(protoOf(globalThis) || Object.prototype) : globalThis);
+  var frameParentProxy = null;
+
+  var frameParentPost = asNative(function postMessage(message, origin) {
+    refuseUncloneable(message, "Window");
+    record("postMessage", { message: typeof message === "string" ? message : "[object]", origin: origin });
+
+    try {
+      var deliver = embedderWindow && embedderWindow.__kitcarDeliverToSelf;
+      if (typeof deliver === "function") deliver(message, String(origin ?? "*"), globalThis);
+    } catch (error) {}
+  }, "postMessage");
+
+  var installParentWindow = function (nextParent) {
+    embedderWindow = nextParent || null;
+    if (embedderWindow && typeof Proxy === "function") {
+      frameParentProxy = new Proxy(embedderWindow, {
+        get: function (target, key) {
+          if (key === "postMessage") return frameParentPost;
+          return target[key];
+        },
+        set: function (target, key, value) {
+          target[key] = value;
+          return true;
+        },
+      });
+      parent = frameParentProxy;
+    } else {
+      frameParentProxy = null;
+      parent = embedderWindow || (referrerHref ? Object.create(protoOf(globalThis) || Object.prototype) : globalThis);
+    }
+  };
+
+  env.setParentWindow = installParentWindow;
+
+  if (embedderWindow) installParentWindow(embedderWindow);
+
+  var resolveParent = function () {
+    if (embedderWindow && frameParentProxy) {
+      try {
+        if (Number(embedderWindow.__kitcarMessageDepth) > 0) return embedderWindow;
+      } catch (error) {}
+      return frameParentProxy;
+    }
+    return parent;
+  };
 
   var embedder = (function () {
     var href = "";
@@ -4440,14 +5819,16 @@
     } catch (error) {}
   }
 
-  patch(parent, "postMessage", function postMessage(message, origin) {
-    refuseUncloneable(message, "Window");
-    record("postMessage", { message: typeof message === "string" ? message : "[object]", origin: origin });
+  if (!embedderWindow) {
+    patch(parent, "postMessage", function postMessage(message, origin) {
+      refuseUncloneable(message, "Window");
+      record("postMessage", { message: typeof message === "string" ? message : "[object]", origin: origin });
 
-    try {
-      if (parent !== globalThis && bridge.deliverMessage) bridge.deliverMessage(parent, message, String(origin ?? "*"), globalThis);
-    } catch (error) {}
-  });
+      try {
+        if (parent !== globalThis && bridge.deliverMessage) bridge.deliverMessage(parent, message, String(origin ?? "*"), globalThis);
+      } catch (error) {}
+    });
+  }
 
   try {
     var chromeApp = globalThis.chrome && globalThis.chrome.app;
@@ -4472,8 +5853,14 @@
   patch(parent, "removeEventListener", removeListener);
 
   try {
-    Object.defineProperty(globalThis, "parent", { value: parent, writable: false, configurable: true });
-    Object.defineProperty(globalThis, "top", { value: parent, writable: false, configurable: true });
+    if (frameParentProxy) {
+      var getParent = asNative(function () { return resolveParent(); }, "get parent");
+      Object.defineProperty(globalThis, "parent", { get: getParent, enumerable: true, configurable: true });
+      Object.defineProperty(globalThis, "top", { get: getParent, enumerable: true, configurable: true });
+    } else {
+      Object.defineProperty(globalThis, "parent", { value: parent, writable: false, configurable: true });
+      Object.defineProperty(globalThis, "top", { value: parent, writable: false, configurable: true });
+    }
     Object.defineProperty(globalThis, "self", { value: globalThis, writable: false, configurable: true });
     Object.defineProperty(globalThis, "frames", { value: globalThis, writable: false, configurable: true });
     Object.defineProperty(globalThis, "window", { value: globalThis, writable: false, configurable: true });
@@ -4552,21 +5939,55 @@
     });
   }
 
+  var isChildFrame = false;
+  try {
+    isChildFrame = Boolean(bridge.frameElement && bridge.frameElement());
+  } catch (error) {}
+
+  try {
+    Object.defineProperty(globalThis, "__kitcarDeliverToSelf", {
+      value: function (message, origin, source) {
+        var from = String(origin ?? "*");
+        env.later(function () { env.deliverMessage(message, from, source); }, 0);
+      },
+      writable: false,
+      enumerable: false,
+      configurable: true,
+    });
+  } catch (error) {}
+
   patch(globalThis, "postMessage", function postMessage(message, origin) {
     refuseUncloneable(message, "Window");
     record("selfMessage", { message: typeof message === "string" ? message : "[object]", origin: origin });
 
     var payload = message;
     var from = String(origin ?? "*");
+    var sender = embedderWindow || globalThis;
 
-    env.later(function () { env.deliverMessage(payload, from, globalThis); }, 0);
+    env.later(function () { env.deliverMessage(payload, from, sender); }, 0);
   });
 
   env.deliverMessage = function (message, origin, source) {
-    var event = makeEvent("message");
+    var resolvedOrigin = origin === "*" ? (globalThis.location ? globalThis.location.origin : "") : origin;
+    var event = null;
+
+    try {
+      if (typeof globalThis.MessageEvent === "function") {
+        event = new globalThis.MessageEvent("message", {
+          data: message,
+          origin: resolvedOrigin,
+          source: source ?? null,
+          ports: [],
+        });
+      }
+    } catch (error) {
+      event = null;
+    }
+
+    if (!event) event = makeEvent("message");
 
     event.data = message;
-    event.origin = origin === "*" ? (globalThis.location ? globalThis.location.origin : "") : origin;
+    event.origin = resolvedOrigin;
     event.source = source ?? null;
     event.lastEventId = "";
     event.ports = [];
@@ -4832,7 +6253,6 @@
 
   var permissionStates = {
     accelerometer: "granted",
-    "ambient-light-sensor": "prompt",
     "background-fetch": "prompt",
     "background-sync": "granted",
     "bluetooth-le-scan": "prompt",
@@ -4846,17 +6266,13 @@
     "local-fonts": "prompt",
     magnetometer: "granted",
     microphone: "prompt",
-    midi: "granted",
-    "nfc": "prompt",
+    midi: "prompt",
     notifications: "prompt",
-    "payment-handler": "prompt",
-    "periodic-background-sync": "prompt",
+    "payment-handler": "granted",
+    "periodic-background-sync": "denied",
     "persistent-storage": "prompt",
-    push: "prompt",
-    "screen-wake-lock": "prompt",
+    "screen-wake-lock": "granted",
     "storage-access": "prompt",
-    "system-wake-lock": "prompt",
-    "top-level-storage-access": "prompt",
     "window-management": "prompt",
     "captured-surface-control": "prompt",
   };
@@ -4883,6 +6299,12 @@
 
     patch(globalThis.navigator.permissions, "query", function query(descriptor) {
       var name = descriptor && descriptor.name !== undefined ? String(descriptor.name) : "";
+
+      if (name === "push") {
+        return Promise.reject(
+          env.hideFrames(new DOMException("Failed to execute 'query' on 'Permissions': Push permission is not supported.", "NotSupportedError")),
+        );
+      }
 
       if (!Object.prototype.hasOwnProperty.call(permissionStates, name)) {
         return Promise.reject(
@@ -5141,22 +6563,126 @@
     styleProto = null;
   }
 
+  var systemColorLookup = Object.create(null);
+  for (var sysKey in systemColors) {
+    var sysMapKey = String(sysKey).toLowerCase();
+    if (!(sysMapKey in systemColorLookup)) systemColorLookup[sysMapKey] = systemColors[sysKey];
+  }
+
+  var calcNumber = function (text) {
+    var source = String(text || "");
+    if (/^calc\(/i.test(source) && source.charAt(source.length - 1) === ")") source = source.slice(5, -1);
+    var at = 0;
+    var skip = function () { while (at < source.length && /\s/.test(source.charAt(at))) at += 1; };
+    var parseExpression;
+    var parseTerm = function () {
+      var value = parseFactor();
+      for (;;) {
+        skip();
+        var op = source.charAt(at);
+        if (op !== "*" && op !== "/") return value;
+        at += 1;
+        var right = parseFactor();
+        value = op === "*" ? value * right : value / right;
+      }
+    };
+    parseExpression = function () {
+      var value = parseTerm();
+      for (;;) {
+        skip();
+        var op = source.charAt(at);
+        if (op !== "+" && op !== "-") return value;
+        at += 1;
+        var right = parseTerm();
+        value = op === "+" ? value + right : value - right;
+      }
+    };
+    var parseFactor = function () {
+      skip();
+      var ch = source.charAt(at);
+      if (ch === "+" || ch === "-") { at += 1; var unary = parseFactor(); return ch === "-" ? -unary : unary; }
+      if (ch === "(") { at += 1; var grouped = parseExpression(); skip(); if (source.charAt(at) === ")") at += 1; return grouped; }
+      if (/[0-9.]/.test(ch)) {
+        var start = at;
+        while (at < source.length && /[0-9.eE]/.test(source.charAt(at))) at += 1;
+        if (source.charAt(at) === "e" || source.charAt(at) === "E") {}
+        var number = Number(source.slice(start, at));
+        while (at < source.length && /[a-zA-Z%]/.test(source.charAt(at))) at += 1;
+        return number;
+      }
+      if (/[a-zA-Z]/.test(ch)) {
+        var identStart = at;
+        while (at < source.length && /[a-zA-Z0-9]/.test(source.charAt(at))) at += 1;
+        var ident = source.slice(identStart, at);
+        skip();
+        if (source.charAt(at) === "(") {
+          at += 1;
+          var argument = parseExpression();
+          skip();
+          if (source.charAt(at) === ")") at += 1;
+          if (ident === "sin") return Math.sin(argument);
+          if (ident === "cos") return Math.cos(argument);
+          if (ident === "tan") return Math.tan(argument);
+          if (ident === "sqrt") return Math.sqrt(argument);
+          if (ident === "abs") return Math.abs(argument);
+          return argument;
+        }
+        if (ident === "pi") return Math.PI;
+        if (ident === "e") return Math.E;
+        return NaN;
+      }
+      return NaN;
+    };
+    var parsed = parseExpression();
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  var cssPx = function (value) {
+    var rounded = Number(Number(value).toPrecision(6));
+    return String(rounded) + "px";
+  };
+
   var computedFor = function (element) {
     var inline = element && element.style ? element.style : null;
 
     var resolve = function (name) {
       var property = String(name);
       var own = inline ? inline.getPropertyValue(property) : "";
+      var result = "";
+      var state = element ? elementState.get(element) : null;
+      var tag = state ? state.tag : "";
+      var lowered = property.toLowerCase();
+      var fontKeyword = inline ? String(inline.getPropertyValue("font") || "").trim().toLowerCase().replace(/\s*!important\s*$/i, "").trim() : "";
+      var systemFontKeyword = /^(caption|icon|menu|message-box|small-caption|status-bar)$/.test(fontKeyword);
 
-      if (own) {
-        if (Object.prototype.hasOwnProperty.call(systemColors, own)) return systemColors[own];
-        return own;
+      if ((lowered === "font-family" || lowered === "font-size") && systemFontKeyword) {
+        result = lowered === "font-family" ? "Arial" : "16px";
+      } else if (own) {
+        if (lowered === "color") {
+          var colourKey = String(own).trim().toLowerCase();
+          if (colourKey === "transparent") result = "rgba(0, 0, 0, 0)";
+          else if (colourKey in systemColorLookup) result = systemColorLookup[colourKey];
+          else result = String(own);
+        } else if (lowered === "width" || lowered === "height") {
+          var box = env.boxOf(element);
+          var dim = lowered === "width" ? box.width : box.height;
+          if (box && dim) result = cssPx(dim);
+          else if (/^calc\(/i.test(String(own).trim())) {
+            var evaluated = calcNumber(own);
+            result = evaluated === null ? own : cssPx(evaluated);
+          } else result = String(own);
+        } else {
+          result = String(own);
+        }
+      } else if (shape) {
+        var fallback = element === globalThis.document.body || tag === "html" ? shape.body : shape.div;
+        if (fallback && Object.prototype.hasOwnProperty.call(fallback, property)) result = fallback[property];
+        else if (Object.prototype.hasOwnProperty.call(computedDefaults, property)) result = computedDefaults[property];
+      } else if (Object.prototype.hasOwnProperty.call(computedDefaults, property)) {
+        result = computedDefaults[property];
       }
 
-      if (Object.prototype.hasOwnProperty.call(computedDefaults, property)) return computedDefaults[property];
-      var fallback = shape && (element === globalThis.document.body ? shape.body : shape.div);
-      if (fallback && Object.prototype.hasOwnProperty.call(fallback, property)) return fallback[property];
-      return "";
+      return result;
     };
 
     var names = shape && shape.dashed && shape.dashed.length ? shape.dashed : Object.keys(computedDefaults);
@@ -5313,7 +6839,7 @@
       for (var index = 0; index < names.length; index += 1) {
         var name = names[index];
 
-        if (typeof name === "string" && harnessName.test(name)) continue;
+        if (typeof name === "string" && (harnessName.test(name) || name.indexOf("__kitcar") === 0 || name.indexOf("__wre") === 0 || name.indexOf("__WRE") === 0)) continue;
         if (typeof name === "string" && /^(0|[1-9]\d*)$/.test(name)) indexed.push(name);
         else if (typeof name === "string" && rank[name] !== undefined) known.push(name);
         else rest.push(name);

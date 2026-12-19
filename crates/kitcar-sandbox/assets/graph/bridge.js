@@ -10,6 +10,8 @@
   var hostMiss = __kitcarGraphMiss;
 
   var page = hostPage();
+  var embedderWindow = globalThis.__kitcarEmbedder || null;
+  delete globalThis.__kitcarEmbedder;
   var timers = [];
   var deferred = [];
   var MAX_DELAY = 5000;
@@ -141,6 +143,14 @@
   globalThis.__BRIDGE = {
     sources: sources,
 
+    embedder: function () {
+      return embedderWindow;
+    },
+
+    frameElement: function () {
+      return globalThis.__kitcarFrameElement || null;
+    },
+
     now: function () {
       return hostNow();
     },
@@ -168,6 +178,10 @@
 
     referrer: function () {
       return page.referrer;
+    },
+
+    initialCookies: function () {
+      return String(page.cookies || "");
     },
 
     canPlayType: function (type) {
@@ -200,15 +214,56 @@
     },
 
     createFrame: function () {
-      var held = spare.shift();
+      var pool = globalThis.__kitcarSparePool;
+      var held = pool && typeof pool.shift === "function" ? pool.shift() : spare.shift();
 
       if (!held) {
         hostMiss("no spare child realm for an iframe");
         return null;
       }
 
+      if (held.env && typeof held.env.setParentWindow === "function") {
+        held.env.setParentWindow(globalThis);
+      }
       frames.set(held.view, held);
       return held.view;
+    },
+
+    setFrameUrl: function (view, url) {
+      var held = frames.get(view);
+      if (held && held.env && typeof held.env.setUrl === "function") {
+        held.env.setUrl(String(url || ""));
+      }
+    },
+
+    setFrameCookies: function (view, value) {
+      var held = frames.get(view);
+      if (held && held.env && typeof held.env.setCookies === "function") {
+        held.env.setCookies(String(value || ""));
+      }
+    },
+
+    setFrameNavigation: function (view, url, started, duration, bytes) {
+      var held = frames.get(view);
+      if (held && held.env && typeof held.env.setNavigation === "function") {
+        held.env.setNavigation(String(url || ""), started, duration, bytes);
+      }
+    },
+
+    setFrameResource: function (view, name, initiator, started, duration, bytes) {
+      var held = frames.get(view);
+      if (held && held.env && typeof held.env.addResource === "function") {
+        held.env.addResource(String(name || ""), String(initiator || ""), started, duration, bytes);
+      }
+    },
+
+    broadcastCookies: function (value) {
+      var text = String(value || "");
+      frames.forEach(function (held) {
+        if (!held.env) return;
+        if (typeof held.env.setCookies === "function") held.env.setCookies(text);
+        if (typeof held.env.broadcastCookies === "function") held.env.broadcastCookies(text);
+      });
     },
 
     runInFrame: function (view, source, name, inline) {
@@ -216,9 +271,8 @@
       if (!held) return false;
 
       try {
-        held.env.beginScript(String(name || "frame.js"), Boolean(inline));
-        held.env.evaluate(String(source));
-        return true;
+        held.env.beginScript(String(name || "frame.js"), Boolean(inline), String(source));
+        return held.env.evaluate(String(source));
       } catch (error) {
         hostMiss("frame script " + String(name) + ": " + String(error && error.message));
         return false;

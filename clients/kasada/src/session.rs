@@ -88,6 +88,8 @@ pub struct Settings {
     pub version: String,
     pub frames: usize,
     pub capture_vector: bool,
+    #[serde(default)]
+    pub allowed_origins: Vec<String>,
 }
 
 impl Default for Settings {
@@ -102,6 +104,7 @@ impl Default for Settings {
             version: "j-1.2.661".to_string(),
             frames: 4,
             capture_vector: false,
+            allowed_origins: Vec::new(),
         }
     }
 }
@@ -133,6 +136,7 @@ pub struct Issued {
 struct Live {
     http: Arc<Http>,
     origin: String,
+    allowed_origins: Vec<String>,
     referer: String,
     user_agent: String,
     report: bool,
@@ -151,10 +155,17 @@ impl Live {
     }
 
     fn same_origin(&self, url: &str) -> bool {
-        match (Url::parse(url), Url::parse(&self.origin)) {
-            (Ok(target), Ok(origin)) => target.host_str() == origin.host_str(),
-            _ => false,
+        let Ok(target) = Url::parse(url) else {
+            return false;
+        };
+        if matches!(Url::parse(&self.origin), Ok(origin) if origin.host_str() == target.host_str()) {
+            return true;
         }
+        self.allowed_origins.iter().any(|allowed| {
+            Url::parse(allowed)
+                .ok()
+                .is_some_and(|origin| origin.origin() == target.origin())
+        })
     }
 
     fn note(&self, sent: Sent) {
@@ -243,16 +254,24 @@ impl Transport for Live {
             *slot = Some(found.clone());
         }
 
+        let method = request.method.to_uppercase();
+        let same_origin = Url::parse(&self.origin)
+            .ok()
+            .zip(Url::parse(&url).ok())
+            .is_some_and(|(origin, target)| origin.host_str() == target.host_str());
         let mut headers: BTreeMap<String, String> = BTreeMap::from([
             ("accept".to_string(), "*/*".to_string()),
+            ("accept-encoding".to_string(), "gzip, deflate, br, zstd".to_string()),
             ("accept-language".to_string(), "en-US,en;q=0.9".to_string()),
-            ("origin".to_string(), self.origin.clone()),
             ("referer".to_string(), self.referer.clone()),
             ("sec-fetch-dest".to_string(), "empty".to_string()),
             ("sec-fetch-mode".to_string(), "cors".to_string()),
             ("sec-fetch-site".to_string(), "same-origin".to_string()),
             ("user-agent".to_string(), self.user_agent.clone()),
         ]);
+        if !same_origin || (method != "GET" && method != "HEAD") {
+            headers.insert("origin".to_string(), self.origin.clone());
+        }
 
         for (name, value) in client_hints(&self.user_agent) {
             headers.insert(name, value);
@@ -264,7 +283,7 @@ impl Transport for Live {
 
         let outgoing = FetchRequest {
             url: url.clone(),
-            method: request.method.to_uppercase(),
+            method: method.clone(),
             headers: headers.into_iter().collect(),
             body,
             fingerprint: None,
@@ -499,6 +518,7 @@ impl Session {
         let transport = Arc::new(Live {
             http: Arc::clone(&self.http),
             origin: self.origin(),
+            allowed_origins: self.settings.allowed_origins.clone(),
             referer: self.page_url.clone(),
             user_agent: self.user_agent.clone(),
             report: self.settings.report,
@@ -729,6 +749,11 @@ impl Session {
 
             let _ = self.jar.add(&url, trimmed);
         }
+
+        let script = self.jar.script_header(&self.page_url);
+        if let Ok(browser) = self.browser_mut() {
+            let _ = browser.set_cookies(&script);
+        }
     }
 
     pub fn load_loader(&mut self, entries: &Value) -> ClientResult<Value> {
@@ -778,24 +803,46 @@ impl Session {
 
         let source = format!(
             r#"globalThis.__kitcarAnswer = null;
+globalThis.__kitcarToken = (globalThis.__kitcarToken || 0) + 1;
 (function () {{
+  var token = globalThis.__kitcarToken;
   var spec = {spec};
-  var options = {{ method: spec.method, headers: spec.headers, credentials: "include" }};
-  if (spec.body !== null && spec.body !== undefined) options.body = spec.body;
-
-  fetch(spec.url, options).then(function (response) {{
-    return response.text().then(function (text) {{
-      var headers = {{}};
-      response.headers.forEach(function (value, name) {{ headers[name] = value; }});
-      globalThis.__kitcarAnswer = {{ status: response.status, headers: headers, bytes: text.length, body: text }};
+  var request = new XMLHttpRequest();
+  request.open(spec.method, spec.url, true);
+  var timer = null;
+  var answer = function () {{
+    if (globalThis.__kitcarToken !== token || request.readyState !== 4 || globalThis.__kitcarAnswer !== null) return;
+    var headers = {{}};
+    String(request.getAllResponseHeaders() || "").split("\r\n").forEach(function (line) {{
+      var at = line.indexOf(":");
+      if (at > 0) headers[line.slice(0, at).trim().toLowerCase()] = line.slice(at + 1).trim();
     }});
-  }}, function (error) {{
-    globalThis.__kitcarAnswer = {{ status: 0, headers: {{}}, bytes: 0, body: String(error && error.message) }};
+    var text = request.responseText || "";
+    globalThis.__kitcarAnswer = {{ status: request.status, headers: headers, bytes: text.length, body: text }};
+    if (timer !== null) clearInterval(timer);
+  }};
+  request.addEventListener("readystatechange", answer);
+  timer = setInterval(answer, 20);
+  Promise.resolve().then(function () {{
+    var extra = spec.headers || {{}};
+    Object.keys(extra).forEach(function (name) {{ request.setRequestHeader(name, String(extra[name])); }});
+    try {{
+      request.send(spec.body !== null && spec.body !== undefined ? spec.body : null);
+    }} catch (error) {{
+      globalThis.__kitcarAnswer = {{ status: 0, headers: {{}}, bytes: 0, body: String(error && error.message) }};
+      if (timer !== null) clearInterval(timer);
+    }}
   }});
 }})();"#
         );
 
-        self.run(&source, "kasada:stamped")?;
+        let threw = self.run(&source, "kasada:stamped")?;
+
+        if !threw.is_null() {
+            return Err(ClientError::internal(format!(
+                "the stamped request threw: {threw}"
+            )));
+        }
 
         for _ in 0..200 {
             self.pump()?;

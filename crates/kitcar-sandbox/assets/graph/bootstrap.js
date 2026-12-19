@@ -353,7 +353,7 @@
     var record = snapshot.objects[id];
     if (!record) return undefined;
 
-    var target = existing || (record.type === "function" ? makeFunction(record, label) : {});
+    var target = existing || (record.type === "function" ? makeFunction(record, label) : record.tag === "[object Array]" ? [] : {});
     built.set(id, target);
     if (target !== globalThis) hosts.add(target);
 
@@ -391,6 +391,7 @@
       if (target === globalThis && indexedName(key)) continue;
       if (target === globalThis && builtin[key] && globalThis[key] !== undefined) continue;
       if (target === globalThis && isFrame && key === "KPSDK") continue;
+      if (target === globalThis && (key === "__wreCapture" || key.indexOf("__wre") === 0 || key.indexOf("__kitcar") === 0)) continue;
 
       if (target === globalThis && prop.value && prop.value.k === "page") {
         try {
@@ -640,7 +641,7 @@
 
     for (var e = 0; e < own.length; e += 1) {
       var extra = own[e];
-      if (present[extra] || extra === "__ENV" || extra === "__PUMP") continue;
+      if (present[extra] || extra === "__ENV" || extra === "__PUMP" || extra === "__kitcarDeliverToSelf") continue;
 
       try {
         var check = describeOwn(root, extra);
