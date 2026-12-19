@@ -15,9 +15,6 @@ def binary_path() -> str:
 
     triple = current_triple()
     digest = SHA256.get(triple)
-    if digest is None:
-        raise Unsupported("this package ships no binary for " + triple + ", set IGNITION_BINARY to an ignition binary you built")
-
     return resolve_binary(package_dir=os.path.dirname(__file__), sha256=digest)
 
 

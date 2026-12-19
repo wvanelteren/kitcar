@@ -1235,6 +1235,514 @@ dependencies = [
 ]
 
 [[package]]
+name = "ignition-behavior"
+version = "0.1.0"
+dependencies = [
+ "ignition-core",
+ "ignition-crypto",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ignition-capture"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "chrono",
+ "ignition-cdp",
+ "ignition-core",
+ "ignition-probe",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "ignition-cdp"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "futures-util",
+ "ignition-core",
+ "ignition-net",
+ "indexmap",
+ "rand",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "ignition-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "chrono",
+ "clap",
+ "hex",
+ "ignition-behavior",
+ "ignition-capture",
+ "ignition-cdp",
+ "ignition-client",
+ "ignition-codegen",
+ "ignition-core",
+ "ignition-crypto",
+ "ignition-env",
+ "ignition-ident",
+ "ignition-js",
+ "ignition-live",
+ "ignition-net",
+ "ignition-oracle",
+ "ignition-pack",
+ "ignition-pow",
+ "ignition-probe",
+ "ignition-report",
+ "ignition-sandbox",
+ "ignition-signals",
+ "ignition-target",
+ "ignition-variants",
+ "ignition-vm",
+ "ignition-wire",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "ignition-client"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "chrono",
+ "ignition-core",
+ "ignition-net",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "ignition-client-altcha"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "argon2",
+ "hex",
+ "hmac",
+ "ignition-client",
+ "ignition-core",
+ "pbkdf2",
+ "rayon",
+ "scrypt",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "ignition-client-example"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "ignition-client",
+ "ignition-core",
+ "ignition-js",
+ "ignition-live",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "ignition-client-kasada"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "hex",
+ "ignition-client",
+ "ignition-core",
+ "ignition-live",
+ "ignition-pow",
+ "ignition-sandbox",
+ "percent-encoding",
+ "regex",
+ "serde",
+ "serde_json",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "ignition-client-sensor"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "ignition-behavior",
+ "ignition-client",
+ "ignition-core",
+ "ignition-live",
+ "ignition-pow",
+ "ignition-sandbox",
+ "regex",
+ "serde",
+ "serde_json",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "ignition-clientd"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "ignition-client",
+ "ignition-client-altcha",
+ "ignition-client-example",
+ "ignition-client-kasada",
+ "ignition-client-sensor",
+ "ignition-core",
+ "serde",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "ignition-codegen"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "ignition-client",
+ "ignition-core",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tracing",
+]
+
+[[package]]
+name = "ignition-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "chrono",
+ "hex",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.20",
+ "tracing",
+ "tracing-subscriber",
+ "walkdir",
+]
+
+[[package]]
+name = "ignition-crypto"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "cipher",
+ "crc32fast",
+ "hex",
+ "ignition-core",
+ "rayon",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ignition-env"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ignition-core",
+ "ignition-live",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
+name = "ignition-ident"
+version = "0.1.0"
+dependencies = [
+ "ignition-core",
+ "ignition-js",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_ast_visit",
+ "oxc_parser",
+ "oxc_semantic",
+ "oxc_span",
+ "oxc_syntax",
+ "regex",
+ "serde",
+ "serde_json",
+ "twox-hash",
+]
+
+[[package]]
+name = "ignition-js"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "ignition-core",
+ "ignition-crypto",
+ "indexmap",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_ast_visit",
+ "oxc_codegen",
+ "oxc_parser",
+ "oxc_semantic",
+ "oxc_span",
+ "oxc_syntax",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
+name = "ignition-live"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "ignition-core",
+ "ignition-js",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tracing",
+ "v8",
+]
+
+[[package]]
+name = "ignition-net"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "byteorder",
+ "hex",
+ "ignition-core",
+ "indexmap",
+ "md-5",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.20",
+ "tokio",
+ "tokio-socks",
+ "tracing",
+ "url",
+ "wreq",
+ "wreq-util",
+]
+
+[[package]]
+name = "ignition-oracle"
+version = "0.1.0"
+dependencies = [
+ "ignition-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ignition-pack"
+version = "0.1.0"
+dependencies = [
+ "ignition-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ignition-pow"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "hex",
+ "hmac",
+ "ignition-core",
+ "pbkdf2",
+ "rayon",
+ "scrypt",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+]
+
+[[package]]
+name = "ignition-probe"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ignition-core",
+ "ignition-live",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "ignition-report"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "ignition-core",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "similar",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "ignition-sandbox"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "chrono",
+ "flate2",
+ "hex",
+ "ignition-behavior",
+ "ignition-core",
+ "ignition-live",
+ "rand",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "ignition-signals"
+version = "0.1.0"
+dependencies = [
+ "ignition-core",
+ "ignition-crypto",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ignition-target"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ignition-core",
+ "ignition-ident",
+ "ignition-js",
+ "ignition-live",
+ "ignition-probe",
+ "ignition-sandbox",
+ "ignition-vm",
+ "ignition-wire",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "toml",
+ "tracing",
+]
+
+[[package]]
+name = "ignition-variants"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ignition-core",
+ "ignition-wire",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
+name = "ignition-vm"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ignition-core",
+ "ignition-js",
+ "ignition-live",
+ "indexmap",
+ "oxc_allocator",
+ "oxc_ast",
+ "oxc_ast_visit",
+ "oxc_parser",
+ "oxc_span",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
+name = "ignition-wire"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "flate2",
+ "ignition-core",
+ "ignition-live",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tracing",
+]
+
+[[package]]
 name = "indexmap"
 version = "2.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3299,514 +3807,6 @@ name = "winsafe"
 version = "0.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d135d17ab770252ad95e9a872d365cf3090e3be864a34ab46f48555993efc904"
-
-[[package]]
-name = "ignition-behavior"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "ignition-core",
- "ignition-crypto",
-]
-
-[[package]]
-name = "ignition-capture"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "chrono",
- "indexmap",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
- "url",
- "ignition-cdp",
- "ignition-core",
- "ignition-probe",
-]
-
-[[package]]
-name = "ignition-cdp"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "futures-util",
- "indexmap",
- "rand",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tokio-tungstenite",
- "tracing",
- "url",
- "ignition-core",
- "ignition-net",
-]
-
-[[package]]
-name = "ignition-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "chrono",
- "clap",
- "hex",
- "indexmap",
- "regex",
- "serde",
- "serde_json",
- "tokio",
- "toml",
- "tracing",
- "tracing-subscriber",
- "ignition-behavior",
- "ignition-capture",
- "ignition-cdp",
- "ignition-client",
- "ignition-codegen",
- "ignition-core",
- "ignition-crypto",
- "ignition-env",
- "ignition-ident",
- "ignition-js",
- "ignition-live",
- "ignition-net",
- "ignition-oracle",
- "ignition-pack",
- "ignition-pow",
- "ignition-probe",
- "ignition-report",
- "ignition-sandbox",
- "ignition-signals",
- "ignition-target",
- "ignition-variants",
- "ignition-vm",
- "ignition-wire",
-]
-
-[[package]]
-name = "ignition-client"
-version = "0.1.0"
-dependencies = [
- "base64",
- "chrono",
- "indexmap",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
- "ignition-core",
- "ignition-net",
-]
-
-[[package]]
-name = "ignition-client-sensor"
-version = "0.1.0"
-dependencies = [
- "base64",
- "regex",
- "serde",
- "serde_json",
- "tracing",
- "url",
- "ignition-behavior",
- "ignition-client",
- "ignition-core",
- "ignition-live",
- "ignition-pow",
- "ignition-sandbox",
-]
-
-[[package]]
-name = "ignition-client-altcha"
-version = "0.1.0"
-dependencies = [
- "aes-gcm",
- "argon2",
- "hex",
- "hmac",
- "pbkdf2",
- "rayon",
- "scrypt",
- "serde",
- "serde_json",
- "sha2",
- "tracing",
- "url",
- "ignition-client",
- "ignition-core",
-]
-
-[[package]]
-name = "ignition-client-example"
-version = "0.1.0"
-dependencies = [
- "base64",
- "serde",
- "serde_json",
- "tracing",
- "ignition-client",
- "ignition-core",
- "ignition-js",
- "ignition-live",
-]
-
-[[package]]
-name = "ignition-client-kasada"
-version = "0.1.0"
-dependencies = [
- "base64",
- "hex",
- "percent-encoding",
- "regex",
- "serde",
- "serde_json",
- "tracing",
- "url",
- "ignition-client",
- "ignition-core",
- "ignition-live",
- "ignition-pow",
- "ignition-sandbox",
-]
-
-[[package]]
-name = "ignition-clientd"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "serde",
- "serde_json",
- "tracing",
- "tracing-subscriber",
- "ignition-client",
- "ignition-client-sensor",
- "ignition-client-altcha",
- "ignition-client-example",
- "ignition-client-kasada",
- "ignition-core",
-]
-
-[[package]]
-name = "ignition-codegen"
-version = "0.1.0"
-dependencies = [
- "hex",
- "indexmap",
- "serde",
- "serde_json",
- "sha2",
- "tracing",
- "ignition-client",
- "ignition-core",
-]
-
-[[package]]
-name = "ignition-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "chrono",
- "hex",
- "indexmap",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.20",
- "tracing",
- "tracing-subscriber",
- "walkdir",
-]
-
-[[package]]
-name = "ignition-crypto"
-version = "0.1.0"
-dependencies = [
- "aes",
- "cipher",
- "crc32fast",
- "hex",
- "rayon",
- "serde",
- "serde_json",
- "ignition-core",
-]
-
-[[package]]
-name = "ignition-env"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "indexmap",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tracing",
- "ignition-core",
- "ignition-live",
-]
-
-[[package]]
-name = "ignition-ident"
-version = "0.1.0"
-dependencies = [
- "oxc_allocator",
- "oxc_ast",
- "oxc_ast_visit",
- "oxc_parser",
- "oxc_semantic",
- "oxc_span",
- "oxc_syntax",
- "regex",
- "serde",
- "serde_json",
- "twox-hash",
- "ignition-core",
- "ignition-js",
-]
-
-[[package]]
-name = "ignition-js"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "indexmap",
- "oxc_allocator",
- "oxc_ast",
- "oxc_ast_visit",
- "oxc_codegen",
- "oxc_parser",
- "oxc_semantic",
- "oxc_span",
- "oxc_syntax",
- "regex",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tracing",
- "ignition-core",
- "ignition-crypto",
-]
-
-[[package]]
-name = "ignition-live"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "indexmap",
- "regex",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tracing",
- "v8",
- "ignition-core",
- "ignition-js",
-]
-
-[[package]]
-name = "ignition-net"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "byteorder",
- "hex",
- "indexmap",
- "md-5",
- "rand",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.20",
- "tokio",
- "tokio-socks",
- "tracing",
- "url",
- "ignition-core",
- "wreq",
- "wreq-util",
-]
-
-[[package]]
-name = "ignition-oracle"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "ignition-core",
-]
-
-[[package]]
-name = "ignition-pack"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "ignition-core",
-]
-
-[[package]]
-name = "ignition-pow"
-version = "0.1.0"
-dependencies = [
- "argon2",
- "hex",
- "hmac",
- "pbkdf2",
- "rayon",
- "scrypt",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "ignition-core",
-]
-
-[[package]]
-name = "ignition-probe"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "indexmap",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "ignition-core",
- "ignition-live",
-]
-
-[[package]]
-name = "ignition-report"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "indexmap",
- "regex",
- "serde",
- "serde_json",
- "similar",
- "thiserror 2.0.20",
- "ignition-core",
-]
-
-[[package]]
-name = "ignition-sandbox"
-version = "0.1.0"
-dependencies = [
- "base64",
- "chrono",
- "flate2",
- "hex",
- "rand",
- "regex",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "tracing",
- "url",
- "ignition-behavior",
- "ignition-core",
- "ignition-live",
-]
-
-[[package]]
-name = "ignition-signals"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "ignition-core",
- "ignition-crypto",
-]
-
-[[package]]
-name = "ignition-target"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "indexmap",
- "regex",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "toml",
- "tracing",
- "ignition-core",
- "ignition-ident",
- "ignition-js",
- "ignition-live",
- "ignition-probe",
- "ignition-sandbox",
- "ignition-vm",
- "ignition-wire",
-]
-
-[[package]]
-name = "ignition-variants"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "indexmap",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tracing",
- "ignition-core",
- "ignition-wire",
-]
-
-[[package]]
-name = "ignition-vm"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "indexmap",
- "oxc_allocator",
- "oxc_ast",
- "oxc_ast_visit",
- "oxc_parser",
- "oxc_span",
- "regex",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tracing",
- "ignition-core",
- "ignition-js",
- "ignition-live",
-]
-
-[[package]]
-name = "ignition-wire"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64",
- "flate2",
- "indexmap",
- "regex",
- "serde",
- "serde_json",
- "thiserror 2.0.20",
- "tracing",
- "ignition-core",
- "ignition-live",
-]
 
 [[package]]
 name = "wreq"

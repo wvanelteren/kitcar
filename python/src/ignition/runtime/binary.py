@@ -61,7 +61,7 @@ def resolve_binary(package_dir: Optional[str] = None, sha256: Optional[str] = No
                 verify_sha256(candidate, sha256)
             return candidate
     listed = ", ".join(tried) if tried else "(none)"
-    raise ResourceError(f"could not resolve a ignition binary, tried: {listed}", retryable=True)
+    raise ResourceError(f"could not resolve an ignition binary, tried: {listed}", retryable=True)
 
 
 def cache_root() -> str:
