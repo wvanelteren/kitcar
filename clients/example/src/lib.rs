@@ -3,14 +3,14 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use fauxnition_client::client::{Client, Registration};
-use fauxnition_client::context::{Call, Clock, Ctx, FetchRequest};
-use fauxnition_client::error::{ClientError, ClientResult};
-use fauxnition_client::shape::{Shape, field};
-use fauxnition_client::spec::{Capabilities, ClientDescriptor, Concurrency, EventSpec, OpSpec};
-use fauxnition_js::pipeline::SourceKind;
-use fauxnition_live::mount::{Mount, MountPlan, mount};
-use fauxnition_live::realm::{RealmOptions, initialize};
+use kitcar_client::client::{Client, Registration};
+use kitcar_client::context::{Call, Clock, Ctx, FetchRequest};
+use kitcar_client::error::{ClientError, ClientResult};
+use kitcar_client::shape::{Shape, field};
+use kitcar_client::spec::{Capabilities, ClientDescriptor, Concurrency, EventSpec, OpSpec};
+use kitcar_js::pipeline::SourceKind;
+use kitcar_live::mount::{Mount, MountPlan, mount};
+use kitcar_live::realm::{RealmOptions, initialize};
 
 pub const ID: &str = "example";
 
@@ -293,7 +293,7 @@ impl Example {
             (None, None) => SCRIPT.to_string(),
         };
 
-        let source_sha = fauxnition_core::digest::sha256_short(source.as_bytes());
+        let source_sha = kitcar_core::digest::sha256_short(source.as_bytes());
 
         let plan = MountPlan {
             tolerate_throw: config.tolerate_throw,
@@ -395,7 +395,7 @@ impl Example {
             .map_err(|error| ClientError::internal(format!("seal failed: {error}")))?;
 
         let bytes = to_bytes(&sealed)?;
-        let body = fauxnition_client::shape::encode_bytes(&bytes);
+        let body = kitcar_client::shape::encode_bytes(&bytes);
         let digest = self.hash_text(&body)?;
 
         Ok((body, format!("{digest:08x}"), bytes.len()))
@@ -532,7 +532,7 @@ impl Client for Example {
                 Ok(json!({
                     "status": response.status,
                     "ok": ok,
-                    "body_sha": fauxnition_core::digest::sha256_short(&response.body),
+                    "body_sha": kitcar_core::digest::sha256_short(&response.body),
                 }))
             }
 
@@ -615,7 +615,7 @@ impl Client for Example {
                 "solved": self.solved,
                 "last_body_bytes": self.last_body_bytes,
                 "last_payload_keys": self.last_payload_keys,
-                "key_seed_sha": fauxnition_core::digest::sha256_short(self.config.key.as_bytes()),
+                "key_seed_sha": kitcar_core::digest::sha256_short(self.config.key.as_bytes()),
                 "clock_ms": self.config.clock_ms,
                 "seed": self.config.seed,
             },

@@ -1,6 +1,6 @@
 # @airscrape/runtime
 
-Node.js client for the [fauxnition sidecar protocol](https://wvanelteren.github.io/fauxnition/reference/protocol/). It spawns the `fauxnition` binary, speaks the length-prefixed frame protocol over its stdin and stdout, and gives you a `Sidecar` for base ops plus `Session` objects for target ops.
+Node.js client for the [kitcar sidecar protocol](https://wvanelteren.github.io/kitcar/reference/protocol/). It spawns the `kitcar` binary, speaks the length-prefixed frame protocol over its stdin and stdout, and gives you a `Sidecar` for base ops plus `Session` objects for target ops.
 
 Generated client packages depend on this one. Use it directly when you want to drive a binary that has no generated package, or several targets from one process.
 
@@ -13,9 +13,9 @@ npm install @airscrape/runtime
 ## Usage
 
 ```js
-import { connect, FauxnitionError, ErrorKind } from "@airscrape/runtime";
+import { connect, KitcarError, ErrorKind } from "@airscrape/runtime";
 
-const sidecar = await connect({ binary: "/path/to/fauxnition" });
+const sidecar = await connect({ binary: "/path/to/kitcar" });
 
 console.log(sidecar.hello.schema_hash);
 
@@ -27,7 +27,7 @@ try {
   });
   console.log(result);
 } catch (err) {
-  if (err instanceof FauxnitionError && err.kind === ErrorKind.Blocked) {
+  if (err instanceof KitcarError && err.kind === ErrorKind.Blocked) {
     console.error("target reported a block, retryable:", err.retryable);
   }
   throw err;
@@ -70,15 +70,15 @@ A deadline that passes rejects with `kind === "timeout"`, an abort with `kind ==
 
 ## Binary resolution
 
-`connect()` uses the `binary` option if given, otherwise falls back to `resolveBinary()`, which checks `FAUXNITION_BINARY` first. Set `FAUXNITION_BINARY` to an absolute path to a `fauxnition` binary to skip the package's shipped or downloaded binary. That path is used as-is, with no hash check.
+`connect()` uses the `binary` option if given, otherwise falls back to `resolveBinary()`, which checks `KITCAR_BINARY` first. Set `KITCAR_BINARY` to an absolute path to a `kitcar` binary to skip the package's shipped or downloaded binary. That path is used as-is, with no hash check.
 
 ## Sidecar output
 
-The sidecar writes its log to its own stderr, which is discarded by default so a library does not print into a host process. Pass `{ stderr: "inherit" }` to see it. `FAUXNITION_STDERR=inherit` or `FAUXNITION_STDERR=ignore` overrides the option, which is the way to turn the log on in a deployed app without touching code.
+The sidecar writes its log to its own stderr, which is discarded by default so a library does not print into a host process. Pass `{ stderr: "inherit" }` to see it. `KITCAR_STDERR=inherit` or `KITCAR_STDERR=ignore` overrides the option, which is the way to turn the log on in a deployed app without touching code.
 
 ## Errors
 
-Every rejection from the sidecar is a `FauxnitionError` with a stable `kind`. Branch on `kind`, not on `message`.
+Every rejection from the sidecar is a `KitcarError` with a stable `kind`. Branch on `kind`, not on `message`.
 
 | kind | meaning | retryable |
 | --- | --- | --- |
@@ -96,4 +96,4 @@ Every rejection from the sidecar is a `FauxnitionError` with a stable `kind`. Br
 
 ## Diagnostics
 
-A failed call writes a report and puts its path in `error.detail.diagnostics`. `FAUXNITION_DIAG=always` records every call, `FAUXNITION_DIAG=off` records none, and `session.call("diag", { write: true, events: true })` writes one on demand.
+A failed call writes a report and puts its path in `error.detail.diagnostics`. `KITCAR_DIAG=always` records every call, `KITCAR_DIAG=off` records none, and `session.call("diag", { write: true, events: true })` writes one on demand.

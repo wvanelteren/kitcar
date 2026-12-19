@@ -1,9 +1,9 @@
 use serde_json::{Map, Value, json};
 
-use fauxnition_client_altcha::challenge::{self, Version};
-use fauxnition_client_altcha::obfuscation;
-use fauxnition_client_altcha::pow::{self, CounterMode, Parameters};
-use fauxnition_client_altcha::signature;
+use kitcar_client_altcha::challenge::{self, Version};
+use kitcar_client_altcha::obfuscation;
+use kitcar_client_altcha::pow::{self, CounterMode, Parameters};
+use kitcar_client_altcha::signature;
 
 const NONCE: &str = "000102030405060708090a0b0c0d0e0f";
 const SALT: &str = "aabbccddeeff00112233445566778899";
@@ -201,7 +201,7 @@ fn the_obfuscation_plugin_round_trips() {
 #[test]
 fn a_server_signature_verifies() {
     let payload = "eyJhbGdvcml0aG0iOiJTSEEtMjU2IiwidmVyaWZpY2F0aW9uRGF0YSI6ImNsYXNzaWZpY2F0aW9uPUdPT0QmZW1haWw9dXNlciU0MGV4YW1wbGUuY29tJmV4cGlyZT00MTAyNDQ0ODAwJmZpZWxkcz1lbWFpbCUyQ25hbWUmZmllbGRzSGFzaD1mMmM3MzUyNDAwMDM5ZmQ5MzBiNTlkMzY5ZTgxZTEzMjlhMjg0ZDJmM2M0YzI1OTEwZWQ2YTgyMDhiM2Q1MTEyJnNjb3JlPTEuNCZ0aW1lPTE3MDAwMDAwMDAmdmVyaWZpZWQ9dHJ1ZSIsInNpZ25hdHVyZSI6ImE4MzYwZTkzMTE5OWZhYmNkZjQ3ODhjMDc3YzY5ZmNjMjQ0YTIzOGFiMzk3MDgwY2QzNTMyZWI5ZDQyODk2NGYiLCJ2ZXJpZmllZCI6dHJ1ZX0=";
-    let decoded = fauxnition_client::shape::decode_bytes(payload).unwrap();
+    let decoded = kitcar_client::shape::decode_bytes(payload).unwrap();
     let payload: Value = serde_json::from_slice(&decoded).unwrap();
 
     let mut form = Map::new();

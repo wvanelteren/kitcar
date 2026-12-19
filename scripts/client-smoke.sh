@@ -4,33 +4,33 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-fauxnition="$root/target/debug/fauxnition"
-fauxnition="$root/target/debug/fauxnition"
+kitcar="$root/target/debug/kitcar"
+kitcar="$root/target/debug/kitcar"
 triple="$(rustc -vV | sed -n 's/^host: //p')"
 packages="$root/dist/default/packages"
 
-export FAUXNITION_BINARY="$fauxnition"
+export KITCAR_BINARY="$kitcar"
 
 step() { printf '\n=== %s\n' "$1"; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
 step "build the host and the cli"
-cargo build --quiet -p fauxnition-clientd -p fauxnition-cli
+cargo build --quiet -p kitcar-clientd -p kitcar-cli
 
 step "the binary describes itself"
-"$fauxnition" --targets
-"$fauxnition" client list --bin "$fauxnition"
+"$kitcar" --targets
+"$kitcar" client list --bin "$kitcar"
 
 step "conformance through every binding that has a toolchain"
 languages="rust"
 have node && languages="$languages,node"
 have python3 && languages="$languages,python"
 have go && languages="$languages,go"
-"$fauxnition" client test --bin "$fauxnition" --lang "$languages"
+"$kitcar" client test --bin "$kitcar" --lang "$languages"
 
 step "stage the binary and generate the packages"
-"$fauxnition" client build --debug --platform "$triple"
-"$fauxnition" client package --bundle default
+"$kitcar" client build --debug --platform "$triple"
+"$kitcar" client package --bundle default
 
 if have node; then
   step "the generated node package"
@@ -50,7 +50,7 @@ fi
 if have python3; then
   step "the generated python package"
   PYTHONPATH="$root/packages/python:$packages/python/example" python3 -c "
-from fauxnition_client_example import ExampleClient, SCHEMA_HASH
+from kitcar_client_example import ExampleClient, SCHEMA_HASH
 
 with ExampleClient.open({'clock_ms': 1700000000000, 'seed': 7}) as client:
     print('hash', client.hash({'text': 'abc'})['hex'], 'digest', client.solve({'url': 'https://demo.example.test/'})['digest'], 'schema', SCHEMA_HASH)
@@ -68,7 +68,7 @@ import (
 	"fmt"
 	"os"
 
-	client "github.com/wvanelteren/fauxnition/packages/go/clients/example"
+	client "github.com/wvanelteren/kitcar/packages/go/clients/example"
 )
 
 func main() {
@@ -103,11 +103,11 @@ GO
 fi
 
 step "a failing call writes one diagnostics report"
-report="$("$fauxnition" --json client test example --bin "$fauxnition" --suite scripts/fixtures/client-failure.json 2>/dev/null || true)"
+report="$("$kitcar" --json client test example --bin "$kitcar" --suite scripts/fixtures/client-failure.json 2>/dev/null || true)"
 newest="$(ls -t artifacts/clients/diagnostics/*.diag.json 2>/dev/null | head -1 || true)"
 
 if [ -n "$newest" ]; then
-  "$fauxnition" client diag "$newest" | head -12
+  "$kitcar" client diag "$newest" | head -12
 else
   echo "no report was written"
   exit 1

@@ -9,11 +9,11 @@ use std::time::Instant;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use fauxnition_client::client::{Client, Registration};
-use fauxnition_client::context::{Call, Clock, Ctx, FetchRequest, Http, HttpOptions};
-use fauxnition_client::error::{ClientError, ClientResult};
-use fauxnition_client::shape::{Shape, decode_bytes, encode_bytes, field};
-use fauxnition_client::spec::{Capabilities, ClientDescriptor, Concurrency, EventSpec, OpSpec};
+use kitcar_client::client::{Client, Registration};
+use kitcar_client::context::{Call, Clock, Ctx, FetchRequest, Http, HttpOptions};
+use kitcar_client::error::{ClientError, ClientResult};
+use kitcar_client::shape::{Shape, decode_bytes, encode_bytes, field};
+use kitcar_client::spec::{Capabilities, ClientDescriptor, Concurrency, EventSpec, OpSpec};
 
 use challenge::Version;
 use pow::{CounterMode, Parameters};

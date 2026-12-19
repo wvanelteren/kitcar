@@ -3,14 +3,14 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "fauxnition-runtime"
+name = "kitcar-runtime"
 version = "3.1.1"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 dependencies = []
 
 [tool.setuptools]
-packages = ["fauxnition_runtime"]
+packages = ["kitcar_runtime"]
 
 [tool.setuptools.package-data]
-fauxnition_runtime = ["py.typed"]
+kitcar_runtime = ["py.typed"]

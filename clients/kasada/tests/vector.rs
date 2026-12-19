@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
-use fauxnition_client::client::{Client, prepare, prepare_params};
-use fauxnition_client::context::{Call, Ctx, Services};
-use fauxnition_client::spec::ClientDescriptor;
+use kitcar_client::client::{Client, prepare, prepare_params};
+use kitcar_client::context::{Call, Ctx, Services};
+use kitcar_client::spec::ClientDescriptor;
 
 const PAGE: &str = "https://www.realestate.com.au/buy";
 
@@ -15,20 +15,20 @@ impl Driver {
     fn new(config: Value) -> Self {
         let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
-            .find(|dir| dir.join("fauxnition.toml").is_file() || dir.join(".git").is_dir())
+            .find(|dir| dir.join("kitcar.toml").is_file() || dir.join(".git").is_dir())
             .map(std::path::Path::to_path_buf);
 
         let services = Services::new(
             workspace,
-            std::env::temp_dir().join("fauxnition-kasada-vector"),
-            std::sync::Arc::new(fauxnition_client::context::Counters::default()),
+            std::env::temp_dir().join("kitcar-kasada-vector"),
+            std::sync::Arc::new(kitcar_client::context::Counters::default()),
         )
         .expect("services");
 
         let ctx = Ctx::new("kasada", "vector", services);
-        let descriptor = fauxnition_client_kasada::describe().seal().expect("descriptor");
+        let descriptor = kitcar_client_kasada::describe().seal().expect("descriptor");
         let config = prepare(&descriptor, &descriptor.config, config, "config").expect("config");
-        let client = (fauxnition_client_kasada::registration().build)(ctx, config).expect("client");
+        let client = (kitcar_client_kasada::registration().build)(ctx, config).expect("client");
 
         Self { client, descriptor }
     }
@@ -52,7 +52,7 @@ fn the_vector_and_the_build_that_produced_it_are_written_out() {
     let vector = driver.call("vector", json!({}));
 
     let out =
-        std::env::var("FAUXNITION_VECTOR_OUT").unwrap_or_else(|_| "/tmp/kasada-vector.json".to_string());
+        std::env::var("KITCAR_VECTOR_OUT").unwrap_or_else(|_| "/tmp/kasada-vector.json".to_string());
 
     std::fs::write(
         &out,

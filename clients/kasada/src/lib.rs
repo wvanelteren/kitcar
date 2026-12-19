@@ -11,12 +11,12 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use fauxnition_client::client::{Client, Registration};
-use fauxnition_client::context::{Call, Ctx, FetchRequest, HttpOptions, Jar};
-use fauxnition_client::error::{ClientError, ClientResult};
-use fauxnition_client::shape::{Shape, field};
-use fauxnition_client::spec::{Capabilities, ClientDescriptor, Concurrency, EventSpec, OpSpec};
-use fauxnition_sandbox::graph::{GraphLibrary, GraphProfile};
+use kitcar_client::client::{Client, Registration};
+use kitcar_client::context::{Call, Ctx, FetchRequest, HttpOptions, Jar};
+use kitcar_client::error::{ClientError, ClientResult};
+use kitcar_client::shape::{Shape, field};
+use kitcar_client::spec::{Capabilities, ClientDescriptor, Concurrency, EventSpec, OpSpec};
+use kitcar_sandbox::graph::{GraphLibrary, GraphProfile};
 
 use session::{Session, Settings};
 
@@ -40,7 +40,7 @@ A session is a client: one jar, one realm, one transport fingerprint. Keep it op
 
 ## Profiles
 
-The interrogation enumerates the whole global surface, so this client mounts a graph profile: a captured object graph rather than a table of readings. Capture one with `fauxnition sandbox capture --graph`, list them with `fauxnition sandbox list`, then name one in `profile`. Without one, `solve` fails and says so; `discover`, `request` and `pow` still work, because none of them mount anything.
+The interrogation enumerates the whole global surface, so this client mounts a graph profile: a captured object graph rather than a table of readings. Capture one with `kitcar sandbox capture --graph`, list them with `kitcar sandbox list`, then name one in `profile`. Without one, `solve` fails and says so; `discover`, `request` and `pow` still work, because none of them mount anything.
 
 `misses` reports what the run asked for and the graph could not answer, separately from the receiver checks that fired on purpose."#;
 
@@ -346,7 +346,7 @@ fn config_shape() -> Shape {
             field("page_url", Shape::optional(Shape::Str))
                 .summary("Page the session solves for when an op does not name one"),
             field("profile", Shape::optional(Shape::Str))
-                .summary("Graph profile id, from `fauxnition sandbox list`"),
+                .summary("Graph profile id, from `kitcar sandbox list`"),
             field("proxy", Shape::optional(Shape::Str))
                 .summary("Proxy url the session and the sandbox both go through, http or socks5"),
             field("fingerprint", Shape::optional(Shape::Str))

@@ -1,5 +1,5 @@
 [package]
-name = "fauxnition-client-example"
+name = "kitcar-client-example"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,10 +8,10 @@ repository.workspace = true
 description = "Worked headless client: mounts a shipped script in a V8 realm and seals payloads with its own primitives"
 
 [dependencies]
-fauxnition-client.workspace = true
-fauxnition-core.workspace = true
-fauxnition-js.workspace = true
-fauxnition-live.workspace = true
+kitcar-client.workspace = true
+kitcar-core.workspace = true
+kitcar-js.workspace = true
+kitcar-live.workspace = true
 
 base64.workspace = true
 serde.workspace = true

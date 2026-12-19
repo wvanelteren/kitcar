@@ -1,0 +1,51 @@
+[package]
+name = "kitcar-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Command line entry point for the web reverse engineering toolkit"
+
+[[bin]]
+name = "kitcar"
+path = "src/main.rs"
+
+[dependencies]
+kitcar-core.workspace = true
+kitcar-crypto.workspace = true
+kitcar-pack.workspace = true
+kitcar-pow.workspace = true
+kitcar-behavior.workspace = true
+kitcar-sandbox.workspace = true
+kitcar-signals.workspace = true
+kitcar-oracle.workspace = true
+kitcar-ident.workspace = true
+kitcar-net.workspace = true
+kitcar-cdp.workspace = true
+kitcar-capture.workspace = true
+kitcar-probe.workspace = true
+kitcar-js.workspace = true
+kitcar-live.workspace = true
+kitcar-env.workspace = true
+kitcar-vm.workspace = true
+kitcar-wire.workspace = true
+kitcar-variants.workspace = true
+kitcar-report.workspace = true
+kitcar-target.workspace = true
+kitcar-client.workspace = true
+kitcar-codegen.workspace = true
+
+anyhow.workspace = true
+base64.workspace = true
+chrono.workspace = true
+clap.workspace = true
+hex.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

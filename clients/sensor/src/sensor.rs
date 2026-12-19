@@ -28,7 +28,7 @@ pub fn wrap(payload: &str) -> String {
 }
 
 fn retimed(payload: &str) -> String {
-    let Ok(list) = std::env::var("FAUXNITION_SENSOR_TIMINGS") else {
+    let Ok(list) = std::env::var("KITCAR_SENSOR_TIMINGS") else {
         return payload.to_string();
     };
 

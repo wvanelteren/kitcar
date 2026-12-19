@@ -1,13 +1,13 @@
 import { spawn } from "node:child_process";
 import { encodeFrame, FrameDecoder } from "./frames.js";
-import { FauxnitionError, ErrorKind, errorFromWire } from "./errors.js";
+import { KitcarError, ErrorKind, errorFromWire } from "./errors.js";
 import { resolveBinary } from "./binary.js";
 
 const CANCEL_GRACE_MS = 5000;
 const SHUTDOWN_CAP_MS = 5000;
 
 export function stderrMode(requested) {
-  const choice = process.env.FAUXNITION_STDERR ?? requested ?? "ignore";
+  const choice = process.env.KITCAR_STDERR ?? requested ?? "ignore";
   return choice === "inherit" ? "inherit" : "ignore";
 }
 
@@ -31,12 +31,12 @@ export async function connect(options = {}) {
   let startupTimer;
   const startupTimeout = new Promise((_resolve, reject) => {
     startupTimer = setTimeout(() => {
-      reject(new FauxnitionError(ErrorKind.Timeout, `sidecar did not respond to hello within ${startupTimeoutMs}ms`, { retryable: true }));
+      reject(new KitcarError(ErrorKind.Timeout, `sidecar did not respond to hello within ${startupTimeoutMs}ms`, { retryable: true }));
     }, startupTimeoutMs);
   });
 
   const onEarlySpawnError = (err) => {
-    sidecar._failAll(new FauxnitionError(ErrorKind.Resource, `failed to spawn sidecar: ${err.message}`));
+    sidecar._failAll(new KitcarError(ErrorKind.Resource, `failed to spawn sidecar: ${err.message}`));
   };
   child.once("error", onEarlySpawnError);
 
@@ -47,14 +47,14 @@ export async function connect(options = {}) {
 
     if (hello.protocol !== expectProtocol) {
       sidecar._forceKill();
-      throw new FauxnitionError(
+      throw new KitcarError(
         ErrorKind.Protocol,
         `protocol mismatch: expected ${expectProtocol}, sidecar reports ${hello.protocol}`,
       );
     }
     if (expectSchemaHash !== undefined && hello.schema_hash !== expectSchemaHash) {
       sidecar._forceKill();
-      throw new FauxnitionError(
+      throw new KitcarError(
         ErrorKind.Protocol,
         `schema hash mismatch: expected "${expectSchemaHash}", sidecar reports "${hello.schema_hash}"`,
       );
@@ -86,17 +86,17 @@ export class Sidecar {
 
     child.stdout.on("data", (chunk) => this._handleChunk(chunk));
     child.stdout.on("end", () => {
-      this._failAll(new FauxnitionError(ErrorKind.Protocol, "sidecar closed the stream (stdout ended)"));
+      this._failAll(new KitcarError(ErrorKind.Protocol, "sidecar closed the stream (stdout ended)"));
     });
     child.once("exit", (code, signal) => {
       this._exited = true;
       this._failAll(
-        new FauxnitionError(ErrorKind.Protocol, `sidecar closed the stream (process exited, code=${code}, signal=${signal})`),
+        new KitcarError(ErrorKind.Protocol, `sidecar closed the stream (process exited, code=${code}, signal=${signal})`),
       );
       this._resolveExit();
     });
     child.on("error", (err) => {
-      this._failAll(new FauxnitionError(ErrorKind.Resource, `sidecar process error: ${err.message}`, { retryable: true }));
+      this._failAll(new KitcarError(ErrorKind.Resource, `sidecar process error: ${err.message}`, { retryable: true }));
     });
     if (child.stdin) {
       child.stdin.on("error", () => {});
@@ -143,7 +143,7 @@ export class Sidecar {
   async close() {
     if (!this._closed) {
       this._closed = true;
-      this._failAll(new FauxnitionError(ErrorKind.Protocol, "sidecar connection closed"));
+      this._failAll(new KitcarError(ErrorKind.Protocol, "sidecar connection closed"));
       this._child.kill();
     }
     return this._exitPromise;
@@ -161,7 +161,7 @@ export class Sidecar {
 
   _request(op, params = {}, opts = {}) {
     if (this._closed || this._exited) {
-      return Promise.reject(new FauxnitionError(ErrorKind.Protocol, "sidecar is closed"));
+      return Promise.reject(new KitcarError(ErrorKind.Protocol, "sidecar is closed"));
     }
 
     const id = this._nextId++;
@@ -178,7 +178,7 @@ export class Sidecar {
           this._cancel(id);
           this._settleReject(
             id,
-            new FauxnitionError(ErrorKind.Timeout, `op "${op}" exceeded its deadline of ${opts.deadlineMs}ms`, { retryable: true, op }),
+            new KitcarError(ErrorKind.Timeout, `op "${op}" exceeded its deadline of ${opts.deadlineMs}ms`, { retryable: true, op }),
           );
         }, opts.deadlineMs + CANCEL_GRACE_MS);
       }
@@ -187,12 +187,12 @@ export class Sidecar {
         if (opts.signal.aborted) {
           this._pending.delete(id);
           if (entry.timer) clearTimeout(entry.timer);
-          reject(new FauxnitionError(ErrorKind.Cancelled, `op "${op}" aborted before it was sent`, { op }));
+          reject(new KitcarError(ErrorKind.Cancelled, `op "${op}" aborted before it was sent`, { op }));
           return;
         }
         const onAbort = () => {
           this._cancel(id);
-          this._settleReject(id, new FauxnitionError(ErrorKind.Cancelled, `op "${op}" was cancelled`, { op }));
+          this._settleReject(id, new KitcarError(ErrorKind.Cancelled, `op "${op}" was cancelled`, { op }));
         };
         opts.signal.addEventListener("abort", onAbort, { once: true });
         entry.abortCleanup = () => opts.signal.removeEventListener("abort", onAbort);
@@ -204,14 +204,14 @@ export class Sidecar {
         this._pending.delete(id);
         if (entry.timer) clearTimeout(entry.timer);
         if (entry.abortCleanup) entry.abortCleanup();
-        reject(err instanceof FauxnitionError ? err : new FauxnitionError(ErrorKind.Protocol, String(err && err.message ? err.message : err)));
+        reject(err instanceof KitcarError ? err : new KitcarError(ErrorKind.Protocol, String(err && err.message ? err.message : err)));
       }
     });
   }
 
   _send(json, bin) {
     if (!this._child.stdin || this._child.stdin.destroyed) {
-      throw new FauxnitionError(ErrorKind.Protocol, "sidecar stdin is closed");
+      throw new KitcarError(ErrorKind.Protocol, "sidecar stdin is closed");
     }
     this._child.stdin.write(encodeFrame(json, bin));
   }
@@ -253,7 +253,7 @@ export class Sidecar {
     try {
       frames = this._decoder.push(chunk);
     } catch (err) {
-      this._failAll(err instanceof FauxnitionError ? err : new FauxnitionError(ErrorKind.Protocol, String(err && err.message ? err.message : err)));
+      this._failAll(err instanceof KitcarError ? err : new KitcarError(ErrorKind.Protocol, String(err && err.message ? err.message : err)));
       this._child.kill();
       return;
     }

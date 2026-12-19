@@ -10,22 +10,22 @@ export const ErrorKind = Object.freeze({
   Internal: "internal",
 });
 
-export class FauxnitionError extends Error {
+export class KitcarError extends Error {
   constructor(kind, message, extra = {}) {
     super(message);
-    this.name = "FauxnitionError";
+    this.name = "KitcarError";
     this.kind = kind;
     this.retryable = extra.retryable ?? false;
     this.target = extra.target ?? undefined;
     this.op = extra.op ?? undefined;
     this.detail = extra.detail ?? undefined;
     if (Error.captureStackTrace) {
-      Error.captureStackTrace(this, FauxnitionError);
+      Error.captureStackTrace(this, KitcarError);
     }
   }
 
-  static isFauxnitionError(value) {
-    return value instanceof FauxnitionError;
+  static isKitcarError(value) {
+    return value instanceof KitcarError;
   }
 }
 
@@ -33,7 +33,7 @@ export function errorFromWire(payload) {
   const source = payload && typeof payload === "object" ? payload : {};
   const kind = typeof source.kind === "string" ? source.kind : ErrorKind.Internal;
   const message = typeof source.message === "string" ? source.message : "unknown error";
-  return new FauxnitionError(kind, message, {
+  return new KitcarError(kind, message, {
     retryable: typeof source.retryable === "boolean" ? source.retryable : false,
     target: typeof source.target === "string" ? source.target : undefined,
     op: typeof source.op === "string" ? source.op : undefined,

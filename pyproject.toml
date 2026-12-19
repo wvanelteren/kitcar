@@ -3,10 +3,10 @@ requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "fauxnition"
+name = "kitcar"
 version = "0.1.0"
 description = "Airscrape's V8 sidecar runtime and client"
 requires-python = ">=3.15"
 
 [tool.hatch.build.targets.wheel]
-packages = ["python/src/fauxnition"]
+packages = ["python/src/kitcar"]

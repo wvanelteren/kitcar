@@ -1,5 +1,5 @@
 [package]
-name = "fauxnition-client-kasada"
+name = "kitcar-client-kasada"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,11 +8,11 @@ repository.workspace = true
 description = "Kasada Bot Defence: run the interrogation headlessly and carry the token the edge issues"
 
 [dependencies]
-fauxnition-client.workspace = true
-fauxnition-core.workspace = true
-fauxnition-live.workspace = true
-fauxnition-pow.workspace = true
-fauxnition-sandbox.workspace = true
+kitcar-client.workspace = true
+kitcar-core.workspace = true
+kitcar-live.workspace = true
+kitcar-pow.workspace = true
+kitcar-sandbox.workspace = true
 
 base64.workspace = true
 hex.workspace = true

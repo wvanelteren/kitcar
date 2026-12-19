@@ -3,14 +3,14 @@
 Runnable scripts that drive a client through the sidecar, one per language. Each one reaches a live
 endpoint.
 
-Both need a `fauxnition` binary:
+Both need a `kitcar` binary:
 
 ```bash
-cargo build -p fauxnition-clientd
-export FAUXNITION_BINARY="$PWD/target/debug/fauxnition"
+cargo build -p kitcar-clientd
+export KITCAR_BINARY="$PWD/target/debug/kitcar"
 ```
 
-The Kasada scripts mount a graph profile. The binary carries one, so they run as they are. `fauxnition sandbox capture --graph --open` records your own into `profiles/graph`, and the first one there wins over the bundled graph.
+The Kasada scripts mount a graph profile. The binary carries one, so they run as they are. `kitcar sandbox capture --graph --open` records your own into `profiles/graph`, and the first one there wins over the bundled graph.
 
 ## Node
 

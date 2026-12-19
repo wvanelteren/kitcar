@@ -7,10 +7,10 @@ from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from fauxnition_runtime import FauxnitionError, connect
+from kitcar_runtime import KitcarError, connect
 
 
-def check(case: Dict[str, Any], result: Any, error: Optional[FauxnitionError]) -> Optional[str]:
+def check(case: Dict[str, Any], result: Any, error: Optional[KitcarError]) -> Optional[str]:
     if error is not None:
         expected = case.get("expect_error")
         if not expected:
@@ -54,7 +54,7 @@ def main() -> int:
     passed = 0
     failed = 0
 
-    sidecar = connect(binary=os.environ.get("FAUXNITION_BINARY"), stderr="ignore")
+    sidecar = connect(binary=os.environ.get("KITCAR_BINARY"), stderr="ignore")
 
     try:
         session = sidecar.open(suite["target"], suite.get("config") or {})
@@ -66,7 +66,7 @@ def main() -> int:
             try:
                 deadline = float(case.get("deadline_ms") or 60000) / 1000.0
                 result = session.call(case["op"], case.get("params") or {}, deadline=deadline)
-            except FauxnitionError as thrown:
+            except KitcarError as thrown:
                 error = thrown
 
             problem = check(case, result, error)

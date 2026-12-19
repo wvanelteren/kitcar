@@ -1,0 +1,34 @@
+[package]
+name = "kitcar-clientd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "kitcar, the host process that runs compiled headless clients and speaks the sidecar protocol"
+
+[[bin]]
+name = "kitcar"
+path = "src/main.rs"
+
+[features]
+default = ["target-example", "target-altcha", "target-sensor", "target-kasada"]
+target-example = ["dep:kitcar-client-example"]
+target-kasada = ["dep:kitcar-client-kasada"]
+target-altcha = ["dep:kitcar-client-altcha"]
+target-sensor = ["dep:kitcar-client-sensor"]
+
+[dependencies]
+kitcar-client.workspace = true
+kitcar-core.workspace = true
+kitcar-client-example = { workspace = true, optional = true }
+kitcar-client-kasada = { workspace = true, optional = true }
+kitcar-client-altcha = { workspace = true, optional = true }
+kitcar-client-sensor = { workspace = true, optional = true }
+
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

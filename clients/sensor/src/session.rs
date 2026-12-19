@@ -7,14 +7,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use url::Url;
 
-use fauxnition_behavior::stream::{Point, Shape, Stream};
-use fauxnition_client::context::{Claim, FetchRequest, FetchResponse, Http, Jar};
-use fauxnition_client::error::{ClientError, ClientResult};
-use fauxnition_live::realm::RealmOptions;
-use fauxnition_sandbox::machine;
-use fauxnition_sandbox::browser::{Answer, Browser, CookieStore, Hooks, Request, Transport, now_ms, open};
-use fauxnition_sandbox::page::Page;
-use fauxnition_sandbox::profile::Profile;
+use kitcar_behavior::stream::{Point, Shape, Stream};
+use kitcar_client::context::{Claim, FetchRequest, FetchResponse, Http, Jar};
+use kitcar_client::error::{ClientError, ClientResult};
+use kitcar_live::realm::RealmOptions;
+use kitcar_sandbox::machine;
+use kitcar_sandbox::browser::{Answer, Browser, CookieStore, Hooks, Request, Transport, now_ms, open};
+use kitcar_sandbox::page::Page;
+use kitcar_sandbox::profile::Profile;
 
 use crate::cookies::{self, Summary};
 use crate::discover::{Surface, discover};
@@ -838,7 +838,7 @@ impl Session {
             timers: false,
             codecs: true,
             clock_ms: None,
-            random_seed: std::env::var("FAUXNITION_SENSOR_RANDOM_SEED").ok().and_then(|value| value.parse().ok()),
+            random_seed: std::env::var("KITCAR_SENSOR_RANDOM_SEED").ok().and_then(|value| value.parse().ok()),
             heap_limit_mb: None,
         };
 
@@ -858,7 +858,7 @@ impl Session {
 
     fn geometry(&self) -> Option<Value> {
         let host = Url::parse(&self.page_url).ok()?.host_str()?.to_string();
-        let workspace = fauxnition_core::paths::Workspace::discover().ok()?;
+        let workspace = kitcar_core::paths::Workspace::discover().ok()?;
         let path = workspace.artifacts().join("geometry").join(format!("{host}.json"));
         let text = std::fs::read_to_string(path).ok()?;
         serde_json::from_str(&text).ok()
@@ -1314,7 +1314,7 @@ impl Session {
             .as_mut()
             .ok_or_else(|| ClientError::internal("the sandbox is not mounted"))?;
 
-        let failed = |error: fauxnition_core::error::Error| {
+        let failed = |error: kitcar_core::error::Error| {
             ClientError::internal(format!("the sandbox stalled: {error}"))
         };
 
@@ -1378,7 +1378,7 @@ impl Session {
             .as_mut()
             .ok_or_else(|| ClientError::internal("the sandbox is not mounted"))?;
 
-        let failed = |error: fauxnition_core::error::Error| {
+        let failed = |error: kitcar_core::error::Error| {
             ClientError::internal(format!("the sandbox stalled: {error}"))
         };
 
@@ -1566,7 +1566,7 @@ impl Session {
             .as_mut()
             .ok_or_else(|| ClientError::internal("the sandbox is not mounted"))?;
 
-        let failed = |error: fauxnition_core::error::Error| {
+        let failed = |error: kitcar_core::error::Error| {
             ClientError::internal(format!("the sandbox stalled: {error}"))
         };
 

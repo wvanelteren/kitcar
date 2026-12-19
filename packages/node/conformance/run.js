@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { connect, FauxnitionError } from "../runtime/index.js";
+import { connect, KitcarError } from "../runtime/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -68,7 +68,7 @@ async function main() {
   const suite = JSON.parse(readFileSync(suitePath, "utf8"));
 
   const sidecar = await connect({
-    binary: process.env.FAUXNITION_BINARY,
+    binary: process.env.KITCAR_BINARY,
     stderr: "ignore",
   });
 
@@ -87,7 +87,7 @@ async function main() {
         deadlineMs: testCase.deadline_ms ?? 60000,
       });
     } catch (thrown) {
-      error = thrown instanceof FauxnitionError ? thrown : new FauxnitionError("internal", String(thrown));
+      error = thrown instanceof KitcarError ? thrown : new KitcarError("internal", String(thrown));
     }
 
     const problem = check(testCase, result, error);

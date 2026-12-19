@@ -6,11 +6,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use url::Url;
 
-use fauxnition_client::context::{FetchRequest, FetchResponse, Http, Jar};
-use fauxnition_client::error::{ClientError, ClientResult};
-use fauxnition_live::realm::RealmOptions;
-use fauxnition_sandbox::browser::{Answer, CookieStore, Hooks, Request, Transport, now_ms};
-use fauxnition_sandbox::graph::{Graph, GraphPage, GraphProfile, open};
+use kitcar_client::context::{FetchRequest, FetchResponse, Http, Jar};
+use kitcar_client::error::{ClientError, ClientResult};
+use kitcar_live::realm::RealmOptions;
+use kitcar_sandbox::browser::{Answer, CookieStore, Hooks, Request, Transport, now_ms};
+use kitcar_sandbox::graph::{Graph, GraphPage, GraphProfile, open};
 
 use crate::discover::{Surface, surface};
 use crate::report;
@@ -777,7 +777,7 @@ impl Session {
         });
 
         let source = format!(
-            r#"globalThis.__fauxnitionAnswer = null;
+            r#"globalThis.__kitcarAnswer = null;
 (function () {{
   var spec = {spec};
   var options = {{ method: spec.method, headers: spec.headers, credentials: "include" }};
@@ -787,10 +787,10 @@ impl Session {
     return response.text().then(function (text) {{
       var headers = {{}};
       response.headers.forEach(function (value, name) {{ headers[name] = value; }});
-      globalThis.__fauxnitionAnswer = {{ status: response.status, headers: headers, bytes: text.length, body: text }};
+      globalThis.__kitcarAnswer = {{ status: response.status, headers: headers, bytes: text.length, body: text }};
     }});
   }}, function (error) {{
-    globalThis.__fauxnitionAnswer = {{ status: 0, headers: {{}}, bytes: 0, body: String(error && error.message) }};
+    globalThis.__kitcarAnswer = {{ status: 0, headers: {{}}, bytes: 0, body: String(error && error.message) }};
   }});
 }})();"#
         );
@@ -802,7 +802,7 @@ impl Session {
 
             let answer = self
                 .browser_mut()?
-                .read("globalThis.__fauxnitionAnswer")
+                .read("globalThis.__kitcarAnswer")
                 .map_err(|error| {
                     ClientError::internal(format!("the answer did not come back: {error}"))
                 })?;

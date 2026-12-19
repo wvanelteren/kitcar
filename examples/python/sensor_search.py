@@ -1,7 +1,7 @@
 import os
 import re
 
-from fauxnition_client_sensor import open_client
+from kitcar_client_sensor import open_client
 
 PAGE = "https://matrix.leeclerk.org/"
 SEARCH = "https://matrix.leeclerk.org/Home/SearchByCaseNumber"

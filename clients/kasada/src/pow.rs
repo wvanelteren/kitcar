@@ -1,8 +1,8 @@
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
-use fauxnition_pow::hash::sha256_hex;
-use fauxnition_pow::predicate::score;
+use kitcar_pow::hash::sha256_hex;
+use kitcar_pow::predicate::score;
 
 pub const DIFFICULTY: f64 = 10.0;
 pub const COUNT: usize = 2;

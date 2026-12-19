@@ -7,36 +7,36 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
-repository = "https://github.com/wvanelteren/fauxnition"
+repository = "https://github.com/wvanelteren/kitcar"
 
 [workspace.dependencies]
-fauxnition-core = { path = "crates/fauxnition-core", version = "0.1.0" }
-fauxnition-crypto = { path = "crates/fauxnition-crypto", version = "0.1.0" }
-fauxnition-net = { path = "crates/fauxnition-net", version = "0.1.0" }
-fauxnition-cdp = { path = "crates/fauxnition-cdp", version = "0.1.0" }
-fauxnition-probe = { path = "crates/fauxnition-probe", version = "0.1.0" }
-fauxnition-pow = { path = "crates/fauxnition-pow", version = "0.1.0" }
-fauxnition-pack = { path = "crates/fauxnition-pack", version = "0.1.0" }
-fauxnition-ident = { path = "crates/fauxnition-ident", version = "0.1.0" }
-fauxnition-signals = { path = "crates/fauxnition-signals", version = "0.1.0" }
-fauxnition-sandbox = { path = "crates/fauxnition-sandbox", version = "0.1.0" }
-fauxnition-behavior = { path = "crates/fauxnition-behavior", version = "0.1.0" }
-fauxnition-oracle = { path = "crates/fauxnition-oracle", version = "0.1.0" }
-fauxnition-capture = { path = "crates/fauxnition-capture", version = "0.1.0" }
-fauxnition-js = { path = "crates/fauxnition-js", version = "0.1.0" }
-fauxnition-live = { path = "crates/fauxnition-live", version = "0.1.0" }
-fauxnition-env = { path = "crates/fauxnition-env", version = "0.1.0" }
-fauxnition-vm = { path = "crates/fauxnition-vm", version = "0.1.0" }
-fauxnition-wire = { path = "crates/fauxnition-wire", version = "0.1.0" }
-fauxnition-variants = { path = "crates/fauxnition-variants", version = "0.1.0" }
-fauxnition-report = { path = "crates/fauxnition-report", version = "0.1.0" }
-fauxnition-target = { path = "crates/fauxnition-target", version = "0.1.0" }
-fauxnition-client = { path = "crates/fauxnition-client", version = "0.1.0" }
-fauxnition-client-kasada = { path = "clients/kasada", version = "0.1.0" }
-fauxnition-client-altcha = { path = "clients/altcha", version = "0.1.0" }
-fauxnition-client-sensor = { path = "clients/sensor", version = "0.1.0" }
-fauxnition-codegen = { path = "crates/fauxnition-codegen", version = "0.1.0" }
-fauxnition-client-example = { path = "clients/example", version = "0.1.0" }
+kitcar-core = { path = "crates/kitcar-core", version = "0.1.0" }
+kitcar-crypto = { path = "crates/kitcar-crypto", version = "0.1.0" }
+kitcar-net = { path = "crates/kitcar-net", version = "0.1.0" }
+kitcar-cdp = { path = "crates/kitcar-cdp", version = "0.1.0" }
+kitcar-probe = { path = "crates/kitcar-probe", version = "0.1.0" }
+kitcar-pow = { path = "crates/kitcar-pow", version = "0.1.0" }
+kitcar-pack = { path = "crates/kitcar-pack", version = "0.1.0" }
+kitcar-ident = { path = "crates/kitcar-ident", version = "0.1.0" }
+kitcar-signals = { path = "crates/kitcar-signals", version = "0.1.0" }
+kitcar-sandbox = { path = "crates/kitcar-sandbox", version = "0.1.0" }
+kitcar-behavior = { path = "crates/kitcar-behavior", version = "0.1.0" }
+kitcar-oracle = { path = "crates/kitcar-oracle", version = "0.1.0" }
+kitcar-capture = { path = "crates/kitcar-capture", version = "0.1.0" }
+kitcar-js = { path = "crates/kitcar-js", version = "0.1.0" }
+kitcar-live = { path = "crates/kitcar-live", version = "0.1.0" }
+kitcar-env = { path = "crates/kitcar-env", version = "0.1.0" }
+kitcar-vm = { path = "crates/kitcar-vm", version = "0.1.0" }
+kitcar-wire = { path = "crates/kitcar-wire", version = "0.1.0" }
+kitcar-variants = { path = "crates/kitcar-variants", version = "0.1.0" }
+kitcar-report = { path = "crates/kitcar-report", version = "0.1.0" }
+kitcar-target = { path = "crates/kitcar-target", version = "0.1.0" }
+kitcar-client = { path = "crates/kitcar-client", version = "0.1.0" }
+kitcar-client-kasada = { path = "clients/kasada", version = "0.1.0" }
+kitcar-client-altcha = { path = "clients/altcha", version = "0.1.0" }
+kitcar-client-sensor = { path = "clients/sensor", version = "0.1.0" }
+kitcar-codegen = { path = "crates/kitcar-codegen", version = "0.1.0" }
+kitcar-client-example = { path = "clients/example", version = "0.1.0" }
 
 aes = "0.9.2"
 aes-gcm = "0.11.0"

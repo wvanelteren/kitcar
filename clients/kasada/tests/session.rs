@@ -5,10 +5,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Value, json};
 
-use fauxnition_client::client::{Client, prepare, prepare_params};
-use fauxnition_client::context::{Call, Ctx, Services};
-use fauxnition_client::error::ClientError;
-use fauxnition_client::spec::ClientDescriptor;
+use kitcar_client::client::{Client, prepare, prepare_params};
+use kitcar_client::context::{Call, Ctx, Services};
+use kitcar_client::error::ClientError;
+use kitcar_client::spec::ClientDescriptor;
 
 const SITE: &str = "149e9513-01fa-4fb0-aad4-566afd725d1b";
 const TENANT: &str = "2d206a39-8ed7-437e-a3be-862e0f06eea3";
@@ -102,9 +102,9 @@ impl Driver {
     fn new(config: Value) -> Self {
         let services = Services::detached().expect("services");
         let ctx = Ctx::new("kasada", "test", services);
-        let descriptor = fauxnition_client_kasada::describe().seal().expect("descriptor");
+        let descriptor = kitcar_client_kasada::describe().seal().expect("descriptor");
         let config = prepare(&descriptor, &descriptor.config, config, "config").expect("config");
-        let client = (fauxnition_client_kasada::registration().build)(ctx, config).expect("client");
+        let client = (kitcar_client_kasada::registration().build)(ctx, config).expect("client");
 
         Self { client, descriptor }
     }
@@ -209,18 +209,18 @@ fn a_session_that_answers_the_interrogation_is_served_the_page() {
 
     let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
-        .find(|dir| dir.join("fauxnition.toml").is_file() || dir.join(".git").is_dir())
+        .find(|dir| dir.join("kitcar.toml").is_file() || dir.join(".git").is_dir())
         .map(std::path::Path::to_path_buf);
 
     let services = Services::new(
         workspace,
-        std::env::temp_dir().join("fauxnition-kasada-edge"),
-        std::sync::Arc::new(fauxnition_client::context::Counters::default()),
+        std::env::temp_dir().join("kitcar-kasada-edge"),
+        std::sync::Arc::new(kitcar_client::context::Counters::default()),
     )
     .expect("services");
 
     let ctx = Ctx::new("kasada", "edge", services);
-    let descriptor = fauxnition_client_kasada::describe().seal().expect("descriptor");
+    let descriptor = kitcar_client_kasada::describe().seal().expect("descriptor");
     let config = prepare(
         &descriptor,
         &descriptor.config,
@@ -230,7 +230,7 @@ fn a_session_that_answers_the_interrogation_is_served_the_page() {
     .expect("config");
 
     let mut driver = Driver {
-        client: (fauxnition_client_kasada::registration().build)(ctx, config).expect("client"),
+        client: (kitcar_client_kasada::registration().build)(ctx, config).expect("client"),
         descriptor,
     };
 

@@ -4,7 +4,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wvanelteren/fauxnition.git"
+    "url": "git+https://github.com/wvanelteren/kitcar.git"
   },
   "type": "module",
   "main": "./index.js",
