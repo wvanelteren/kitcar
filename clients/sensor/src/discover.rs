@@ -21,7 +21,7 @@ static CHALLENGE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static SEGMENT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{1,24}$").expect("segment pattern"));
+    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{1,64}$").expect("segment pattern"));
 
 const MARK: &str = "aeiouy13579";
 
@@ -303,6 +303,23 @@ mod tests {
         assert_eq!(surface.pixel_post.as_deref(), Some("https://www.maersk.com/akam/13/pixel_4ebc0144"));
         assert!(surface.is_protected());
         assert!(!surface.challenge_page);
+    }
+
+    #[test]
+    fn an_obfuscated_path_with_a_long_segment_is_still_the_sensor() {
+        let surface = discover(
+            r#"<html><head>
+<script type="text/javascript" src="/7esqTLl_EUN8ZZzAppLXddukN4U/1OX5zz4rm9JmXV/DRYkP2YC/FWlq/dVl3Hjk"></script>
+</head></html>"#,
+            "https://www.easyjet.com/en/buy/flights?isOneWay=on",
+        );
+
+        let sensor = surface.sensor.expect("sensor");
+        assert_eq!(sensor.kind, Kind::Obfuscated);
+        assert_eq!(
+            sensor.url,
+            "https://www.easyjet.com/7esqTLl_EUN8ZZzAppLXddukN4U/1OX5zz4rm9JmXV/DRYkP2YC/FWlq/dVl3Hjk"
+        );
     }
 
     #[test]
